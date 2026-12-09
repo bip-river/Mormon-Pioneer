@@ -14,6 +14,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html
 
 export function clear() {
   root().querySelectorAll(':scope > :not(#captions)').forEach(n => n.remove());
+  hudEl = null;
 }
 
 // ---------- HUD ----------
@@ -24,6 +25,20 @@ export function hud(place: string) {
   hudEl.innerHTML = `<div class="place"><b>${esc(place)}</b><span id="date"></span></div><div class="meters" id="meters"></div>`;
   root().appendChild(hudEl);
   updateHud();
+  measureHud();
+}
+/** Cards and toasts sit below the HUD, so they never cover it. */
+function measureHud() {
+  const h = hudEl ? hudEl.getBoundingClientRect().bottom : 16;
+  document.documentElement.style.setProperty('--hudH', `${Math.round(h)}px`);
+}
+window.addEventListener('resize', () => setTimeout(measureHud, 50));
+/** The trail progress line lives inside the HUD's place box. */
+export function hudTrail(from: string, to: string) {
+  const box = hudEl?.querySelector('.place');
+  if (!box) return;
+  box.insertAdjacentHTML('beforeend', `<div class="trail"><i><em id="prog"></em></i><span>${esc(from)}</span><span>${esc(to)}</span></div>`);
+  measureHud();
 }
 export function updateHud() {
   if (!hudEl) return;
@@ -35,7 +50,7 @@ export function updateHud() {
     m('Food', G.food) + m('Spirits', G.morale) + m('Wagon', G.wagon) + m('Ice', G.ice, 40) +
     (sick.length ? `<div class="sick">${esc(sick.join(', '))} unwell</div>` : '');
 }
-export function hideHud() { hudEl?.remove(); hudEl = null; }
+export function hideHud() { hudEl?.remove(); hudEl = null; measureHud(); }
 
 // ---------- Choice card ----------
 export interface Choice { label: string; hint?: string; run: () => void }
@@ -63,6 +78,7 @@ export function card(title: string, body: string, choices: Choice[], opts: { kic
     });
     keyHandler = (e: KeyboardEvent) => { const n = parseInt(e.key, 10); if (n >= 1 && n <= choices.length) pick(n - 1); };
     window.addEventListener('keydown', keyHandler);
+    document.getElementById('toasts')?.replaceChildren(); // stale news; the card has the floor
     root().appendChild(c);
     (box.querySelector('button') as HTMLButtonElement)?.focus({ preventScroll: true });
   });
@@ -71,10 +87,12 @@ export function card(title: string, body: string, choices: Choice[], opts: { kic
 // ---------- Toast ----------
 export function toast(text: string, ms = 3200) {
   if (!text) return;
+  let stack = document.getElementById('toasts');
+  if (!stack) { stack = el('div'); stack.id = 'toasts'; root().appendChild(stack); }
   const t = el('div', 'toast');
   t.textContent = text;
   t.setAttribute('role', 'status');
-  root().appendChild(t);
+  stack.appendChild(t);
   setTimeout(() => t.classList.add('out'), ms);
   setTimeout(() => t.remove(), ms + 400);
 }

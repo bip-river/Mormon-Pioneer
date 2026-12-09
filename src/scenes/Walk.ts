@@ -2,7 +2,7 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio';
 import { G, apply, settings, write } from '../state';
-import { card, clear, el, hud, narrate, toast, updateHud } from '../ui';
+import { card, clear, el, hud, hudTrail, narrate, toast, updateHud } from '../ui';
 import { Caravan, VW, parallax, snow } from './common';
 
 const CROSSING = 95; // seconds of walking at full pace
@@ -46,9 +46,9 @@ export class Walk extends Phaser.Scene {
     hud('Crossing the Mississippi on the ice');
     audio.wind(0.9);
 
-    const trail = el('div', 'trail', `<i><em id="prog"></em></i><span>Nauvoo</span><span>Iowa shore</span>`);
+    hudTrail('Nauvoo', 'Iowa shore');
     this.hint = el('div', 'holdhint', 'Hold anywhere, or hold Space, to walk. Let go to stand still.');
-    document.getElementById('ui')!.append(trail, this.hint);
+    document.getElementById('ui')!.append(this.hint);
 
     const down = () => { this.holding = true; };
     const up = () => { this.holding = false; };
@@ -109,7 +109,7 @@ export class Walk extends Phaser.Scene {
     if (!settings.reducedMotion) this.cameras.main.shake(900, 0.004);
     // A crack races across the ice ahead
     const g = this.crack; g.clear(); g.lineStyle(2.5, 0x3e5666, 0.85);
-    let x = VW * 0.62 + Math.random() * 120, y = 590;
+    let x = VW * 0.74 + Math.random() * 120, y = 590;
     g.beginPath(); g.moveTo(x, y);
     while (y < 720) { x += (Math.random() - 0.3) * 40; y += 8 + Math.random() * 16; g.lineTo(x, y); }
     g.strokePath();

@@ -3,7 +3,7 @@ import * as Phaser from 'phaser';
 import { audio } from '../audio';
 import { G, apply } from '../state';
 import { EVENTS } from '../story';
-import { card, clear, el, hud, narrate, toast, updateHud } from '../ui';
+import { card, clear, el, hud, hudTrail, narrate, toast, updateHud } from '../ui';
 import { Caravan, parallax, skyTint, snow } from './common';
 
 const DAY_LEN = 50; // seconds of daylight
@@ -50,7 +50,7 @@ export class Travel extends Phaser.Scene {
     audio.wind(onIce ? 0.9 : 0.6);
 
     // Trail strip and pace controls
-    const trail = el('div', 'trail', `<i><em id="prog"></em></i><span>${G.day === 1 ? 'Nauvoo' : 'Illinois shore'}</span><span>${G.day === 1 ? 'River landing' : 'Sugar Creek'}</span>`);
+    hudTrail(G.day === 1 ? 'Nauvoo' : 'Illinois shore', G.day === 1 ? 'River landing' : 'Sugar Creek');
     this.paceBar = el('div', 'pace');
     this.paceBar.innerHTML = (['steady', 'push', 'rest'] as Pace[]).map(p =>
       `<button data-p="${p}" aria-pressed="${p === 'steady'}">${{ steady: 'Steady pace', push: 'Push the oxen', rest: 'Rest a while' }[p]}<small>${{ steady: 'Arrive by dusk', push: 'Faster; wears on everyone', rest: 'Recover; costs daylight' }[p]}</small></button>`).join('');
@@ -58,7 +58,7 @@ export class Travel extends Phaser.Scene {
       const b = (e.target as HTMLElement).closest('button'); if (!b) return;
       this.setPace(b.dataset.p as Pace);
     });
-    document.getElementById('ui')!.append(trail, this.paceBar);
+    document.getElementById('ui')!.append(this.paceBar);
 
     const intro = G.day === 1
       ? 'Tuesday, 24 February 1846. The wagon is loaded. The ice on the river is said to be thick enough at last.'
