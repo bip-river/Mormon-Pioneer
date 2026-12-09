@@ -106,6 +106,27 @@ button:focus-visible{outline:3px solid #e2b64a;outline-offset:2px}
 <div id="game"></div>
 <div id="ui"></div>
 <div id="loading"><div>Painting the river…<i></i></div></div>
+<script>
+// Classic (non-module) early watchdog: runs even if the game bundle fails to load or parse.
+(function () {
+  var t0 = Date.now();
+  function say(msg) {
+    var box = document.getElementById('loading');
+    if (!box || window.__gameStarted === 'done') return;
+    var p = box.querySelector('.err');
+    if (!p) { p = document.createElement('p'); p.className = 'err'; box.firstElementChild.appendChild(p); }
+    p.textContent = msg;
+  }
+  window.addEventListener('error', function (e) {
+    var where = e.filename ? ' [' + String(e.filename).split('/').pop() + ':' + e.lineno + ':' + e.colno + ']' : '';
+    if (!e.message && e.target && e.target.src) say('Could not load ' + e.target.src.split('/').pop());
+    else say('Early error: ' + (e.message || 'unknown') + where);
+  }, true);
+  setTimeout(function () {
+    if (!window.__gameStarted) say('The game code never started (after 10s). ' + navigator.userAgent + '. Please screenshot this for Claude.');
+  }, 10000);
+})();
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

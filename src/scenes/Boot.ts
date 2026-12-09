@@ -51,6 +51,7 @@ export class Boot extends Phaser.Scene {
       await new Promise(r => setTimeout(r, 0));
     }
     boot.done = true;
+    (window as any).__gameStarted = 'done';
     document.getElementById('loading')?.remove();
     this.scene.start('Title');
   }
