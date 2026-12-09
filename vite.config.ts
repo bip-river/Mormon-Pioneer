@@ -6,6 +6,6 @@ export default defineConfig({
   base: './',
   build: {
     chunkSizeWarningLimit: 2000, target: ['es2020', 'safari15'],
-    rollupOptions: { input: { main: resolve(__dirname, 'index.html'), walk3d: resolve(__dirname, 'walk3d.html') } },
+    rollupOptions: { input: { main: resolve(__dirname, 'index.html'), walk3d: resolve(__dirname, 'walk3d.html'), ice: resolve(__dirname, 'ice.html') } },
   },
 });

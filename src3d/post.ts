@@ -141,7 +141,7 @@ void main(){
     vec3 wash = mix(pageC, vec3(0.62,0.5,0.38), smoothstep(0.75, 0.35, l) * 0.45 * step(d0, 150.0));
     float sat = max(col(uv).r, max(col(uv).g, col(uv).b)) - min(col(uv).r, min(col(uv).g, col(uv).b));
     wash = mix(wash, wash*vec3(1.0,0.72,0.62), smoothstep(0.15,0.35,sat)*0.6);
-    c = mix(wash, vec3(0.17,0.13,0.11), max(ink, hatch*0.6));
+    c = mix(wash, vec3(0.17,0.13,0.11), max(max(ink, hatch*0.6), smoothstep(0.12, 0.05, l) * step(d0, 120.0)));   // the darkest things are laid in solid ink
     c = pow(c, vec3(2.2));
     if (expo > 0.0) c = mix(c, dagOf(texture2D(tAcc, uv).rgb, uv, fc), expo);
   } else {
