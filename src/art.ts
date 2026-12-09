@@ -32,57 +32,99 @@ function painted(ctx: Ctx, r: Rand, path: Path2D, base: RGB, light: RGB, dark: R
   ctx.restore();
 }
 
-export function skyDay(seed = 1) {
+/** Grey-white rags of old snow lying on thawing ground. */
+function snowPatches(x: Ctx, r: Rand, top: (x: number) => number, n: number, depth: number) {
+  for (let i = 0; i < n; i++) {
+    const px = r() * W, py = top(px) + 8 + r() * depth, pw = 20 + r() * 60;
+    for (let k = 0; k < 8; k++) dab(x, px + (r() - 0.5) * pw, py + (r() - 0.5) * 5, pw * 0.25, 2 + r() * 3, (r() - 0.5) * 0.1, vary(hex('#dfe2de'), r, 8), 0.45);
+  }
+}
+
+export type Season = 'winter' | 'thaw' | 'spring';
+/** Land colors for each season: Nauvoo snow, March thaw, April rain on the Iowa prairie. */
+const LAND = {
+  winter: { bluff: P.bluff, bluffLight: P.bluffLight, bluffDark: P.bluffDark, treeFar: P.treeFar, ground: P.snowShade, groundLight: P.snow, groundDark: P.snowDeep,
+    road: P.snow, roadLight: hex('#fbfbf8'), roadDark: P.snowShade, rut: P.snowDeep, grass: hex('#9a8a6a'), patches: 0, haze: 0 },
+  thaw: { bluff: hex('#8a8778'), bluffLight: hex('#aca898'), bluffDark: hex('#615e53'), treeFar: hex('#6c6a62'), ground: hex('#857862'), groundLight: hex('#b3a993'), groundDark: hex('#5a4e3e'),
+    road: hex('#6e5b45'), roadLight: hex('#9c8a70'), roadDark: hex('#43362a'), rut: hex('#8d969a'), grass: hex('#a08e68'), patches: 1, haze: 0 },
+  spring: { bluff: hex('#7b8878'), bluffLight: hex('#9dab94'), bluffDark: hex('#545f4f'), treeFar: hex('#66705f'), ground: hex('#6c7a4e'), groundLight: hex('#98a96a'), groundDark: hex('#475335'),
+    road: hex('#5e4a36'), roadLight: hex('#86715a'), roadDark: hex('#3a2d22'), rut: hex('#8c979c'), grass: hex('#7f9a52'), patches: 0, haze: 1 },
+};
+
+export function skyDay(seed = 1, season: Season | 'rain' = 'winter') {
   const r = rng(seed);
   const [c, x] = canvas(W, H);
-  paintSky(x, r, W, H, [[0, '#aebfcd'], [0.45, '#d5dde2'], [0.75, '#efe8dc']], hex('#f6f3ee'));
+  const stops: Record<string, [number, string][]> = {
+    winter: [[0, '#aebfcd'], [0.45, '#d5dde2'], [0.75, '#efe8dc']],
+    thaw: [[0, '#9aa5ab'], [0.45, '#c3c7c4'], [0.75, '#dcd8cc']],
+    spring: [[0, '#a9bcc4'], [0.45, '#d3dbd6'], [0.75, '#ece6d4']],
+    rain: [[0, '#5f6a73'], [0.45, '#848e93'], [0.75, '#a7aca7']],
+  };
+  paintSky(x, r, W, H, stops[season], hex(season === 'rain' ? '#c9cdcc' : '#f6f3ee'), season === 'rain' ? 420 : 260);
   return c;
 }
 
-export function farBluffs(seed = 2) {
+export function farBluffs(seed = 2, season: Season = 'winter') {
   const r = rng(seed);
+  const L = LAND[season];
   const [c, x] = canvas(W, H);
   const top = ridge(W, 400, [[28, 2, 0.4], [14, 5, 1.7], [6, 13, 0.2], [3, 29, 2.2]]);
   // Fuzzy line of bare woods on the bluff top
   for (let i = 0; i < 2600; i++) {
     const xx = r() * W, y = top(xx);
     const hh = 6 + r() * 18;
-    dab(x, xx, y - hh / 2, 0.8 + r() * 1.2, hh / 2, (r() - 0.5) * 0.2, vary(P.treeFar, r, 12), 0.25 + r() * 0.35);
+    dab(x, xx, y - hh / 2, 0.8 + r() * 1.2, hh / 2, (r() - 0.5) * 0.2, vary(L.treeFar, r, 12), 0.25 + r() * 0.35);
   }
-  paintBand(x, r, W, top, { base: P.bluff, light: P.bluffLight, dark: P.bluffDark, density: 1.4, strokeLen: 22, wrap: true, rim: true, bottom: 560 });
+  paintBand(x, r, W, top, { base: L.bluff, light: L.bluffLight, dark: L.bluffDark, density: 1.4, strokeLen: 22, wrap: true, rim: season === 'winter', bottom: 560 });
+  if (L.patches) snowPatches(x, r, top, 140, 60);
   paper(x, r);
   return c;
 }
 
-export function midTrees(seed = 3) {
+export function midTrees(seed = 3, season: Season = 'winter') {
   const r = rng(seed);
+  const L = LAND[season];
   const [c, x] = canvas(W, H);
   const top = ridge(W, 488, [[10, 3, 1.1], [5, 7, 0.3], [2, 19, 2]]);
   for (let i = 0; i < 26; i++) {
     const tx = 120 + r() * (W - 240);
-    bareTree(x, r, tx, top(tx) + 6, 90 + r() * 120, vary(mix(P.tree, P.treeFar, 0.35), r, 10), 0.85);
+    const th = 90 + r() * 120;
+    bareTree(x, r, tx, top(tx) + 6, th, vary(mix(P.tree, L.treeFar, 0.35), r, 10), 0.85);
+    // April: the first green haze in the crowns
+    if (L.haze) for (let k = 0; k < 60; k++) dab(x, tx + (r() - 0.5) * th * 0.6, top(tx) - th * (0.45 + r() * 0.5), 3 + r() * 5, 2 + r() * 3, r() * 3, vary(hex('#a3b56e'), r, 14), 0.22);
   }
-  paintBand(x, r, W, top, { base: P.snowShade, light: P.snow, dark: P.snowDeep, density: 2, strokeLen: 18, wrap: true, rim: true, bottom: 600 });
+  paintBand(x, r, W, top, { base: L.ground, light: L.groundLight, dark: L.groundDark, density: 2, strokeLen: 18, wrap: true, rim: season === 'winter', bottom: 600 });
+  if (L.patches) snowPatches(x, r, top, 90, 110);
   paper(x, r);
   return c;
 }
 
-/** Packed-snow road with wagon ruts. */
-export function nearRoad(seed = 4) {
+/** The road: packed snow in winter, churned mud with standing water after the thaw. */
+export function nearRoad(seed = 4, season: Season = 'winter') {
   const r = rng(seed);
+  const L = LAND[season];
   const [c, x] = canvas(W, H);
   const top = ridge(W, 548, [[5, 4, 0.2], [3, 11, 1.4]]);
-  paintBand(x, r, W, top, { base: P.snow, light: hex('#fbfbf8'), dark: P.snowShade, density: 2.4, strokeLen: 20, wrap: true, rim: false });
+  paintBand(x, r, W, top, { base: L.road, light: L.roadLight, dark: L.roadDark, density: 2.4, strokeLen: 20, wrap: true, rim: false });
   for (const [y0, w] of [[628, 5], [668, 6]] as const) {
     for (let xx = 0; xx < W; xx += 3) {
-      dab(x, xx, y0 + Math.sin(xx / 90) * 2 + (r() - 0.5) * 2, 4 + r() * 6, w * (0.5 + r() * 0.5) / 2, 0, vary(P.snowDeep, r, 14), 0.25);
+      dab(x, xx, y0 + Math.sin(xx / 90) * 2 + (r() - 0.5) * 2, 4 + r() * 6, w * (0.5 + r() * 0.5) / 2, 0, vary(L.rut, r, 14), season === 'winter' ? 0.25 : 0.4);
     }
+  }
+  if (season !== 'winter') {
+    // puddles holding the grey sky
+    for (let i = 0; i < 26; i++) {
+      const px = r() * W, py = 600 + r() * 100, pw = 30 + r() * 80;
+      for (let k = 0; k < 14; k++) dab(x, px + (r() - 0.5) * pw, py + (r() - 0.5) * 6, pw * 0.3, 2 + r() * 3, 0, vary(hex('#a9b3b6'), r, 10), 0.35);
+      dab(x, px, py - 3, pw * 0.5, 1.2, 0, L.roadDark, 0.4);
+    }
+    if (L.patches) snowPatches(x, r, top, 40, 40);
   }
   // Dry grass poking through
   for (let i = 0; i < 700; i++) {
     const xx = 10 + r() * (W - 20), y = top(xx) + 6 + r() * 150;
     if (y > 615 && y < 680) continue;
-    for (let k = 0; k < 4; k++) dab(x, xx + k * 2, y - 5, 0.8, 5 + r() * 5, (r() - 0.5) * 0.6, vary(hex('#9a8a6a'), r, 20), 0.55);
+    for (let k = 0; k < 4; k++) dab(x, xx + k * 2, y - 5, 0.8, 5 + r() * 5, (r() - 0.5) * 0.6, vary(L.grass, r, 20), 0.55);
   }
   paper(x, r);
   return c;
@@ -167,12 +209,13 @@ export function wheel(size: number, night = false, seed = 8) {
   return c;
 }
 
-export function ox(seed = 9, tone = 0) {
+/** Leg positions on the ox canvas (x of each leg, top at y 96). Legs are separate sprites so they can walk. */
+export const OX_LEGS = [52, 70, 140, 158];
+export function ox(seed = 9, tone = 0, legs = false) {
   const r = rng(seed);
   const [c, x] = canvas(220, 150);
   const base = mix(P.ox, P.oxLight, tone), dark = P.oxDark, light = mix(P.oxLight, P.cream, 0.4);
-  // legs
-  for (const lx of [52, 70, 140, 158]) dab(x, lx, 118, 5, 22, 0.05 * (r() - 0.5), vary(dark, r, 10), 1);
+  if (legs) for (const lx of OX_LEGS) dab(x, lx, 118, 5, 22, 0.05 * (r() - 0.5), vary(dark, r, 10), 1);
   const body = new Path2D('M30,60 C34,36 70,30 110,34 C150,36 170,42 176,58 C186,62 196,70 200,84 C204,96 196,104 186,102 C176,100 172,96 168,94 C160,108 140,110 100,108 C60,108 34,100 30,82 Z');
   painted(x, r, body, base, light, dark, [26, 30, 180, 82], 380, 8);
   // horns and tail
@@ -185,9 +228,38 @@ export function ox(seed = 9, tone = 0) {
   return c;
 }
 
+/** One ox leg, hung from the top: 12 x 50. */
+export function oxLeg(seed = 40) {
+  const r = rng(seed);
+  const [c, x] = canvas(12, 50);
+  dab(x, 6, 22, 5, 21, 0, vary(P.oxDark, r, 8), 1);
+  dab(x, 6, 45, 4.5, 3, 0, hex('#2a1d15'), 1);
+  return c;
+}
+
 export type Kind = 'man' | 'woman' | 'girl' | 'boy';
-/** A walking figure in profile, facing right. */
-export function figure(kind: Kind, seed = 10, night = false) {
+/** Scale of each figure kind relative to a grown man. */
+export const KIND_SCALE: Record<Kind, number> = { man: 1, woman: 1, girl: 0.78, boy: 0.66 };
+/** Hip height on the unscaled 80 x 170 figure canvas: legs hang from here. */
+export const HIP: Record<Kind, number> = { man: 136, woman: 150, girl: 150, boy: 136 };
+
+/** A leg and boot for walking figures: trousers for men and boys, a boot under the hem for skirts. */
+export function leg(kind: Kind, seed = 41) {
+  const r = rng(seed);
+  const len = 170 - HIP[kind];
+  const [c, x] = canvas(14, len + 2);
+  const boot = hex('#231d1a');
+  if (kind === 'man' || kind === 'boy') {
+    const trouser = kind === 'man' ? hex('#2a2f36') : hex('#3e322b');
+    dab(x, 7, len * 0.42, 5, len * 0.42, 0, vary(trouser, r, 8), 1);
+  }
+  dab(x, 7, len - 5, 4, 6, 0, boot, 1);
+  dab(x, 10, len - 2, 5, 2.5, 0, boot, 1);
+  return c;
+}
+
+/** A walking figure in profile, facing right. Legs are drawn separately unless legs = true. */
+export function figure(kind: Kind, seed = 10, night = false, legs = false, baby = true) {
   const r = rng(seed);
   const [c, x] = canvas(80, 170);
   const s = kind === 'girl' ? 0.78 : kind === 'boy' ? 0.66 : 1;
@@ -195,8 +267,7 @@ export function figure(kind: Kind, seed = 10, night = false) {
   x.translate(40, 170); x.scale(s, s); x.translate(-40, -170);
   const coat = dim(kind === 'man' ? P.coat : kind === 'woman' ? P.dress : kind === 'girl' ? P.girl : P.coat2);
   const dark = mix(coat, hex('#000000'), 0.35), light = mix(coat, hex('#ffffff'), 0.25);
-  // legs/boots
-  dab(x, 34, 158, 4, 12, 0.1, dim(hex('#231d1a')), 1); dab(x, 46, 158, 4, 12, -0.1, dim(hex('#231d1a')), 1);
+  if (legs) { dab(x, 34, 158, 4, 12, 0.1, dim(hex('#231d1a')), 1); dab(x, 46, 158, 4, 12, -0.1, dim(hex('#231d1a')), 1); }
   const long = kind === 'woman' || kind === 'girl';
   const body = new Path2D(long
     ? 'M28,62 C24,90 18,130 14,160 L66,160 C60,128 56,92 52,62 C46,56 34,56 28,62 Z'
@@ -206,7 +277,7 @@ export function figure(kind: Kind, seed = 10, night = false) {
     const shawl = new Path2D('M24,64 C34,54 50,54 56,64 L60,96 C48,90 34,92 22,98 Z');
     painted(x, r, shawl, dim(P.shawl), dim(mix(P.shawl, P.cream, 0.3)), dim(mix(P.shawl, hex('#000000'), 0.3)), [20, 54, 42, 44], 60, 5);
     // baby bundle
-    dab(x, 56, 82, 9, 7, 0.4, dim(P.cream), 1);
+    if (baby) dab(x, 56, 82, 9, 7, 0.4, dim(P.cream), 1);
   }
   if (kind === 'girl') dab(x, 40, 70, 13, 5, 0, dim(P.shawl), 0.9);
   // arm
@@ -220,21 +291,24 @@ export function figure(kind: Kind, seed = 10, night = false) {
   return c;
 }
 
-/** The night camp at Sugar Creek, as one still painting (the fire is animated separately). */
-export function campNight(seed = 11) {
+/** The night camp as one still painting (the fire is animated separately).
+ *  snow: February. rain: an overcast March night in the mud. spring: Locust Creek in April, clear after rain. */
+export function campNight(seed = 11, kind: 'snow' | 'rain' | 'spring' = 'snow') {
   const r = rng(seed);
   const [c, x] = canvas(1280, 720);
-  paintSky(x, r, 1280, 720, [[0, '#0f1526'], [0.5, '#1f2b45'], [0.72, '#3c4a66']], hex('#3a4763'), 90, false);
-  for (let i = 0; i < 380; i++) {
+  paintSky(x, r, 1280, 720, kind === 'rain' ? [[0, '#0d1118'], [0.5, '#1a2029'], [0.72, '#2c333b']] : [[0, '#0f1526'], [0.5, '#1f2b45'], [0.72, '#3c4a66']],
+    hex(kind === 'rain' ? '#2a3038' : '#3a4763'), kind === 'rain' ? 200 : 90, false);
+  for (let i = 0; i < (kind === 'rain' ? 0 : 380); i++) {
     const sx = r() * 1280, sy = Math.pow(r(), 1.4) * 380, s = r();
     x.fillStyle = `rgba(240,240,255,${0.25 + s * 0.6})`;
     x.beginPath(); x.arc(sx, sy, 0.5 + s * 1.3, 0, Math.PI * 2); x.fill();
   }
   const hz = ridge(1280, 452, [[10, 2, 0.6], [6, 5, 2], [3, 11, 1]]);
   for (let i = 0; i < 40; i++) { const tx = r() * 1280; bareTree(x, r, tx, hz(tx) + 4, 70 + r() * 110, hex('#141a26'), 0.95); }
-  paintBand(x, r, 1280, hz, { base: P.nightSnow, light: hex('#6c7d98'), dark: hex('#2b3549'), density: 1.6, strokeLen: 20 });
+  const ground = kind === 'snow' ? [P.nightSnow, hex('#6c7d98'), hex('#2b3549')] : kind === 'rain' ? [hex('#2c2a28'), hex('#4a4640'), hex('#171513')] : [hex('#26302a'), hex('#3d4a3c'), hex('#141a16')];
+  paintBand(x, r, 1280, hz, { base: ground[0], light: ground[1], dark: ground[2], density: 1.6, strokeLen: 20 });
   // The rest of the camp: distant fires, too many to count
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < (kind === 'rain' ? 34 : 70); i++) {
     const fx = r() * 1280, fy = hz(fx) + 10 + r() * 50;
     const s = 0.5 + (fy - hz(fx)) / 60; // nearer fires sit lower and larger
     if (r() < 0.5) dab(x, fx + 10 * s, fy - 6 * s, 9 * s, 6 * s, 0, hex('#c9c2b4'), 0.35); // a wagon cover catching the light
@@ -279,3 +353,59 @@ export function flame(seed: number) {
 
 export const fireGlow = () => glow(512, P.fire, 0.35);
 export function snowflake() { return glow(12, hex('#ffffff'), 0.5); }
+
+/** Brick houses of Nauvoo along Parley Street, shuttered and left behind. A tiling layer. */
+export function nauvooHouses(seed = 50) {
+  const r = rng(seed);
+  const [c, x] = canvas(W, H);
+  const brick = hex('#8c5a46'), brickLight = hex('#b07a62'), brickDark = hex('#5c3a2e'), roof = hex('#5a5560');
+  let hx = 40;
+  while (hx < W - 260) {
+    const w = 150 + r() * 110, h = 90 + r() * 70, base = 560;
+    const body = new Path2D(); body.rect(hx, base - h, w, h);
+    painted(x, r, body, vary(brick, r, 12), brickLight, brickDark, [hx, base - h, w, h], 240, 6);
+    const rf = new Path2D(); rf.moveTo(hx - 8, base - h); rf.lineTo(hx + w / 2, base - h - 46 - r() * 20); rf.lineTo(hx + w + 8, base - h); rf.closePath();
+    painted(x, r, rf, roof, P.snow, mix(roof, hex('#000000'), 0.3), [hx - 8, base - h - 70, w + 16, 70], 120, 6);
+    // snow on the roof ridge, chimneys, shuttered windows
+    for (let k = 0; k < 40; k++) dab(x, hx + r() * w, base - h - 4 - r() * 18, 8 + r() * 10, 2, -0.1, vary(P.snow, r, 6), 0.6);
+    x.fillStyle = css(brickDark); x.fillRect(hx + w * 0.75, base - h - 52, 14, 34);
+    for (let k = 0; k < Math.floor(w / 50); k++) {
+      x.fillStyle = css(hex('#3a3430'), 0.9); x.fillRect(hx + 18 + k * 50, base - h + 22, 18, 26);
+      x.fillStyle = css(hex('#4e5a4a'), 0.9); x.fillRect(hx + 12 + k * 50, base - h + 22, 6, 26); x.fillRect(hx + 36 + k * 50, base - h + 22, 6, 26);
+    }
+    hx += w + 90 + r() * 160;
+  }
+  // snowbank along the street
+  const top = ridge(W, 560, [[4, 6, 0.4], [2, 15, 1]]);
+  paintBand(x, r, W, top, { base: P.snowShade, light: P.snow, dark: P.snowDeep, density: 2, strokeLen: 16, wrap: true, rim: true, bottom: 620 });
+  paper(x, r);
+  return c;
+}
+
+/** A small prairie grave: raw earth mound and a split-board marker. */
+export function grave(seed = 60) {
+  const r = rng(seed);
+  const [c, x] = canvas(260, 160);
+  const mound = new Path2D('M10,150 C40,112 210,108 250,150 Z');
+  painted(x, r, mound, hex('#5b4634'), hex('#7d6650'), hex('#36281d'), [10, 108, 240, 42], 220, 7);
+  const board = new Path2D('M150,140 L152,40 L172,38 L170,140 Z');
+  painted(x, r, board, hex('#9a8466'), hex('#c4b08e'), hex('#6a5640'), [150, 38, 22, 102], 60, 4);
+  x.strokeStyle = css(hex('#4a3a2a')); x.lineWidth = 1.4;
+  for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(155, 56 + i * 10); x.lineTo(167, 56 + i * 10 + (r() - 0.5)); x.stroke(); }
+  // a few early flowers someone has laid down
+  for (let i = 0; i < 9; i++) dab(x, 60 + r() * 70, 124 + r() * 10, 3, 2.4, 0, vary(hex('#d9d2ea'), r, 16), 0.9);
+  paper(x, r, 0.06);
+  return c;
+}
+
+/** A rain streak for the particle emitter. */
+export function raindrop() {
+  const [c, x] = canvas(4, 34);
+  const g = x.createLinearGradient(0, 0, 0, 34);
+  g.addColorStop(0, 'rgba(220,228,235,0)'); g.addColorStop(1, 'rgba(220,228,235,0.75)');
+  x.fillStyle = g; x.fillRect(1, 0, 2, 34);
+  return c;
+}
+
+/** A clod of thrown mud. */
+export function mudClod(seed = 70) { const r = rng(seed); const [c, x] = canvas(14, 14); dab(x, 7, 7, 6, 5, r(), hex('#4a3a2a'), 1); return c; }

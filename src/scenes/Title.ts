@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { audio } from '../audio';
-import { reset, settings } from '../state';
+import { startCurrent } from '../chapter';
+import { clearSave, hasSave, load, reset, settings } from '../state';
 import { clear, el } from '../ui';
 import { Caravan, parallax, snow } from './common';
 
@@ -20,14 +21,15 @@ export class Title extends Phaser.Scene {
     this.cameras.main.fadeIn(900, 20, 24, 32);
 
     const panel = el('div', 'title');
+    const saved = hasSave();
     panel.innerHTML = `
-      <div class="kicker">Look-and-loop test · working title</div>
+      <div class="kicker">Chapter One · working title</div>
       <h1>Across the Ice</h1>
-      <p>Nauvoo, February 1846. The Mississippi has frozen hard enough to carry a wagon. The Pryors mean to cross before it thaws.</p>
-      <p class="sub">Two ways to play the same stretch of trail. Try both, about five minutes each, then tell me which felt right.</p>
+      <p>Nauvoo, February 1846. The Mississippi has frozen hard enough to carry a wagon. The Pryors mean to cross before it thaws, and walk on into Iowa’s spring mud.</p>
+      <p class="sub">Hold to walk. Stand still when the ice speaks. About 20 to 30 minutes. Progress saves on this device.</p>
       <div class="loops">
-        <button class="loop" id="loopA"><b>A · Day and camp</b><span>Travel by day, choose your pace, face what the road brings. At night, choose two things to do by the fire.</span></button>
-        <button class="loop" id="loopB"><b>B · Walk the ice</b><span>Hold to walk the family across the river. Stand still when the ice speaks. Moments to act along the way.</span></button>
+        ${saved ? `<button class="loop" id="cont"><b>Continue</b><span>Pick up where you left off.</span></button>` : ''}
+        <button class="loop" id="begin"><b>${saved ? 'Begin again' : 'Begin'}</b><span>${saved ? 'Start Chapter One over from Nauvoo. Your saved journey will be replaced.' : 'Nauvoo to Locust Creek, February to April 1846.'}</span></button>
       </div>
       <div class="toggles">
         <button class="tog" id="snd" aria-pressed="${settings.sound}">Sound ${settings.sound ? 'on' : 'off'}</button>
@@ -36,16 +38,16 @@ export class Title extends Phaser.Scene {
       </div>`;
     document.getElementById('ui')!.appendChild(panel);
 
-    const go = (loop: 'A' | 'B') => {
+    const go = (fresh: boolean) => {
       audio.unlock();
       audio.setMuted(!settings.sound);
-      reset(loop);
+      if (fresh || !load()) { clearSave(); reset(); }
       panel.remove();
       this.cameras.main.fadeOut(700, 20, 24, 32);
-      this.time.delayedCall(720, () => this.scene.start(loop === 'A' ? 'Travel' : 'Walk', { day: loop === 'A' ? 1 : 2 }));
+      this.time.delayedCall(720, () => startCurrent(this));
     };
-    panel.querySelector('#loopA')!.addEventListener('click', () => go('A'));
-    panel.querySelector('#loopB')!.addEventListener('click', () => go('B'));
+    panel.querySelector('#begin')!.addEventListener('click', () => go(true));
+    panel.querySelector('#cont')?.addEventListener('click', () => go(false));
     const snd = panel.querySelector<HTMLButtonElement>('#snd')!;
     snd.addEventListener('click', () => {
       settings.sound = !settings.sound; snd.textContent = `Sound ${settings.sound ? 'on' : 'off'}`; snd.setAttribute('aria-pressed', String(settings.sound));

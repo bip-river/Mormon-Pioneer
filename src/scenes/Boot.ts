@@ -15,6 +15,7 @@ export class Boot extends Phaser.Scene {
       ['mid', () => art.midTrees()],
       ['road', () => art.nearRoad()],
       ['ice', () => art.nearIce()],
+      ['houses', () => art.nauvooHouses()],
       ['temple', () => art.templeOnBluff()],
       ['wagon', () => art.wagon()],
       ['wagonNight', () => art.wagon(true)],
@@ -23,10 +24,16 @@ export class Boot extends Phaser.Scene {
       ['wheelNight', () => art.wheel(96, true)],
       ['ox0', () => art.ox(9, 0)],
       ['ox1', () => art.ox(19, 0.4)],
+      ['oxLeg', () => art.oxLeg()],
       ['man', () => art.figure('man', 10)],
       ['woman', () => art.figure('woman', 11)],
+      ['womanAlone', () => art.figure('woman', 11, false, false, false)],
       ['girl', () => art.figure('girl', 12)],
       ['boy', () => art.figure('boy', 13)],
+      ['leg_man', () => art.leg('man')],
+      ['leg_woman', () => art.leg('woman')],
+      ['leg_girl', () => art.leg('girl')],
+      ['leg_boy', () => art.leg('boy')],
       ['camp', () => art.campNight()],
       ['sitMan', () => art.seated('man', 21)],
       ['sitWoman', () => art.seated('woman', 22)],
@@ -36,7 +43,22 @@ export class Boot extends Phaser.Scene {
       ['flame1', () => art.flame(32)],
       ['fireGlow', () => art.fireGlow()],
       ['flake', () => art.snowflake()],
+      ['drop', () => art.raindrop()],
+      ['mud', () => art.mudClod()],
+      ['grave', () => art.grave()],
+      // Later in the chapter: the March thaw and the April rain
+      ['skyThaw', () => art.skyDay(1, 'thaw')],
+      ['farThaw', () => art.farBluffs(2, 'thaw')],
+      ['midThaw', () => art.midTrees(3, 'thaw')],
+      ['roadThaw', () => art.nearRoad(4, 'thaw')],
+      ['skyRain', () => art.skyDay(1, 'rain')],
+      ['farSpring', () => art.farBluffs(12, 'spring')],
+      ['midSpring', () => art.midTrees(13, 'spring')],
+      ['roadSpring', () => art.nearRoad(14, 'spring')],
+      ['campRain', () => art.campNight(15, 'rain')],
+      ['campSpring', () => art.campNight(16, 'spring')],
     ];
+
     for (let i = 0; i < jobs.length; i++) {
       const [key, fn] = jobs[i];
       step(`painting ${key} (${i + 1} of ${jobs.length})`);

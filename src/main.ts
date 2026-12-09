@@ -4,11 +4,14 @@ import { installDiagnostics, step } from './diag';
 installDiagnostics();
 import { Boot } from './scenes/Boot';
 import { Title } from './scenes/Title';
-import { Travel } from './scenes/Travel';
 import { Camp } from './scenes/Camp';
 import { Walk } from './scenes/Walk';
+import { Burial } from './scenes/Burial';
+import { Finale } from './scenes/Finale';
 
+import { G } from './state';
 const params = new URLSearchParams(location.search);
+if (params.has('speed')) (window as any).__G = G; // for automated playthroughs
 step('starting the game engine');
 new Phaser.Game({
   // ?canvas forces the 2D renderer, a fallback for devices with WebGL trouble
@@ -19,5 +22,5 @@ new Phaser.Game({
   height: 720,
   backgroundColor: '#141820',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [Boot, Title, Travel, Camp, Walk],
+  scene: [Boot, Title, Walk, Camp, Burial, Finale],
 });

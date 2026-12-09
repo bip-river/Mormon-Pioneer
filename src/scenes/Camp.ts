@@ -1,12 +1,59 @@
-// Night camp (both loops): the fire, the family, and two choices before sleep.
+// Night camp: the fire, the family, what the night brings, and one thing to do before sleep.
 import * as Phaser from 'phaser';
 import { audio } from '../audio';
-import { G, settings, write } from '../state';
-import { ENTRY_CHOICES, EVENTS, campActions, nightCost } from '../story';
-import { card, clear, hud, journalPage, narrate, toast, updateHud } from '../ui';
+import { advance } from '../chapter';
+import { G, alive, checkDeaths, settings, write } from '../state';
+import { ENTRY_CHOICES, EVENTS, campActions, nightCost, rainNightEvent } from '../story';
+import { card, clear, hud, narrate, toast, updateHud } from '../ui';
+import { SPEED, weather } from './common';
+
+interface Night {
+  date: string; place: string; bg: string; rain?: boolean; snow?: boolean;
+  open: string; close: string; cold: number;
+  event?: () => { kicker: string; title: string; body: string; choices: () => { label: string; hint?: string; run: () => void }[] };
+  lines: Record<string, string>;
+}
+
+const NIGHTS: Record<string, Night> = {
+  landing: {
+    date: 'Tuesday, 24 February 1846', place: 'The river landing, night', bg: 'camp', snow: true, cold: 7,
+    open: 'Night on the Illinois bank. Across the water, the ice creaks as it thickens.',
+    close: 'The fire burns down. Tomorrow, the river.',
+    lines: {
+      mend: 'Thomas mended the wagon by firelight with frozen fingers and a borrowed awl.',
+      tend: 'Rubbed Ruth’s hands warm and gave Samuel the last of the honey for his cough.',
+      share: 'We shared supper with the Hales. Thin soup made thicker by company.',
+      sing: 'Someone brought out a fiddle and the camp sang. For a few verses nobody was cold.',
+    },
+  },
+  sugar: {
+    date: 'Wednesday, 25 February 1846', place: 'Sugar Creek, Iowa, night', bg: 'camp', snow: true, cold: 7,
+    open: 'Snow on the tents at Sugar Creek. Too many campfires to count.',
+    close: 'The fire burns down. You will wait here for the rest of the company, and for the weather.',
+    event: () => EVENTS.blanket,
+    lines: {
+      mend: 'Thomas spent the evening on the wagon tongue, which the ice cracked. He says it will hold. He said the same of the ice.',
+      tend: 'Samuel’s cough is no worse. Ruth slept. Small mercies, counted twice.',
+      share: 'Supper with the family in the next wagon, eleven of us around one kettle.',
+      sing: 'We sang again tonight, and the next camp took up the same hymn, and the next. I could hear it go down the creek, fire by fire.',
+    },
+  },
+  richardson: {
+    date: 'Saturday, 7 March 1846', place: 'Richardson’s Point, Iowa, night', bg: 'campRain', rain: true, cold: 8,
+    open: 'Richardson’s Point. Rain on the canvas, rain in the fire. It will rain here for ten days.',
+    close: 'The fire hisses out. The rain does not.',
+    event: rainNightEvent,
+    lines: {
+      mend: 'Thomas re-set the wheel the mud loosened, by lantern, under the wagon, on his back in the water.',
+      tend: 'Wrapped the children in everything dry we own, which is not much, and told them stories of Nauvoo until they slept.',
+      share: 'The Hales had a rabbit and we had potatoes. A feast, said Brother Hale, and he said grace for a long time.',
+      sing: 'We sang in the rain. A man two fires over had a voice like a church bell. I never learned his name.',
+    },
+  },
+};
 
 export class Camp extends Phaser.Scene {
-  private night = 1;
+  private n!: Night;
   private flames: Phaser.GameObjects.Image[] = [];
   private glowImg!: Phaser.GameObjects.Image;
   private sitters: { o: Phaser.GameObjects.Image; y: number; ph: number }[] = [];
@@ -14,97 +61,90 @@ export class Camp extends Phaser.Scene {
   private t = 0;
 
   constructor() { super('Camp'); }
-  init(d: { night: number }) { this.night = d.night ?? 1; this.flames = []; this.sitters = []; this.singing = 0; }
+  init(d: { night: string }) { this.n = NIGHTS[d.night] ?? NIGHTS.sugar; this.flames = []; this.sitters = []; this.singing = 0; }
 
   create() {
     clear();
-    this.add.image(0, 0, 'camp').setOrigin(0, 0);
+    this.time.timeScale = SPEED;
+    const n = this.n;
+    G.date = n.date;
+    this.add.image(0, 0, n.bg).setOrigin(0, 0);
     this.add.image(215, 600, 'wagonNight').setOrigin(0.5, 1).setScale(1.05);
     this.add.image(130, 602, 'wheelNight').setScale(1.05);
     this.glowImg = this.add.image(520, 590, 'fireGlow').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.55).setScale(1.6);
-    const seat = (key: string, x: number, y: number, flip: boolean) => {
+    const seat = (id: string, key: string, x: number, y: number, flip: boolean) => {
+      if (!alive(id)) return;
       const o = this.add.image(x, y, key).setOrigin(0.5, 1).setFlipX(flip);
       this.sitters.push({ o, y, ph: Math.random() * 6 });
     };
-    seat('sitMan', 380, 640, false);
-    seat('sitWoman', 440, 668, false);
-    seat('sitBoy', 640, 650, true);
-    seat('sitGirl', 692, 670, true);
-    // logs and fire
+    seat('thomas', 'sitMan', 380, 640, false);
+    seat('hannah', 'sitWoman', 440, 668, false);
+    seat('samuel', 'sitBoy', 640, 650, true);
+    seat('ellen', 'sitGirl', 692, 670, true);
     const logs = this.add.graphics();
     logs.fillStyle(0x2a1d15, 1); logs.fillRoundedRect(480, 622, 84, 12, 5); logs.fillRoundedRect(492, 616, 60, 10, 5);
-    for (let i = 0; i < 3; i++) this.flames.push(this.add.image(508 + i * 14, 626, `flame${i % 2}`).setOrigin(0.5, 1).setBlendMode(Phaser.BlendModes.ADD));
+    for (let i = 0; i < 3; i++) this.flames.push(this.add.image(508 + i * 14, 626, `flame${i % 2}`).setOrigin(0.5, 1).setBlendMode(Phaser.BlendModes.ADD).setScale(n.rain ? 0.8 : 1));
     this.add.particles(522, 600, 'flake', {
       lifespan: 2600, speedY: { min: -60, max: -25 }, speedX: { min: -12, max: 12 },
       scale: { min: 0.15, max: 0.35 }, alpha: { start: 0.9, end: 0 }, tint: 0xffb060,
-      frequency: settings.reducedMotion ? 400 : 120, blendMode: Phaser.BlendModes.ADD,
+      frequency: settings.reducedMotion ? 400 : n.rain ? 260 : 120, blendMode: Phaser.BlendModes.ADD,
     });
+    if (n.rain) weather(this, 'rain', 0.7);
+    else if (n.snow) weather(this, 'snow', 0.35);
     this.cameras.main.fadeIn(1400, 12, 16, 28);
-    hud(this.night === 1 ? 'The river landing, night' : 'Sugar Creek, Iowa, night');
-    audio.wind(0.35);
+    hud(n.place);
+    audio.wind(n.rain ? 0.2 : 0.35);
+    audio.rain(n.rain ? 0.7 : 0);
     audio.fire(true);
+    this.events.once('shutdown', () => { audio.fire(false); audio.rain(0); });
     this.run();
   }
 
   private async run() {
+    const n = this.n;
     await wait(this, 600);
-    narrate(this.night === 1
-      ? 'Night on the Illinois bank. Across the water, the ice creaks as it thickens.'
-      : 'Snow on the tents at Sugar Creek. Too many campfires to count.', 4200);
+    narrate(n.open, 4200);
     await wait(this, 4200);
-    if (this.night === 2) {
-      const ev = EVENTS.blanket;
+    if (n.event) {
+      const ev = n.event();
       await card(ev.title, ev.body, ev.choices(), { kicker: ev.kicker });
       updateHud();
       await wait(this, 1200);
     }
     const acts = campActions(() => this.sing(), () => {});
-    const picks = G.loop === 'A' ? 2 : 1;
-    for (let n = 0; n < picks; n++) {
-      const avail = acts.filter(a => !(a as any).used);
-      let chosen = '';
-      await card(n === 0 ? 'Before sleep' : 'One more thing', picks === 2 ? 'Choose two things to do by the fire tonight.' : 'Choose one thing to do by the fire tonight.',
-        avail.map(a => ({ label: a.label, hint: a.hint, run: () => { chosen = a.id; (a as any).used = true; } })),
-        { kicker: `Evening · ${n + 1} of ${picks}`, side: true });
-      const a = acts.find(x => x.id === chosen)!;
-      if (a.id === 'write') {
-        await card('The journal', 'Hannah opens the journal on her knee. What does she write tonight?',
-          ENTRY_CHOICES.map(e => ({ label: e.label, run: () => write(e.text) })), { kicker: 'Writing', side: true });
-        toast('Hannah writes by the fire.');
-      } else {
-        toast(a.run());
-        const lines: Record<string, [string, string]> = {
-          mend: ['Thomas mended the wagon by firelight with frozen fingers and a borrowed awl.', 'Thomas spent the evening on the wagon tongue, which the ice cracked. He says it will hold. He said the same of the ice.'],
-          tend: ['Rubbed Ruth’s hands warm and gave Samuel the last of the honey for his cough.', 'Samuel’s cough is no worse. Ruth slept. Small mercies, counted twice.'],
-          share: ['We shared supper with the Hales. Thin soup made thicker by company.', 'Supper with the family in the next wagon, eleven of us around one kettle.'],
-          sing: ['Someone brought out a fiddle and the camp sang. For a few verses nobody was cold.', 'We sang again tonight, and the next camp took up the same hymn, and the next. I could hear it go down the creek, fire by fire.'],
-        };
-        if (lines[a.id]) write(lines[a.id][this.night === 1 ? 0 : 1]);
-      }
-      updateHud();
-      await wait(this, a.id === 'sing' ? Math.min(40000, (this.singing || 4) * 1000) : 1800);
-    }
-    toast(nightCost());
-    updateHud();
-    narrate('The fire burns down. Morning comes early in February.', 3200);
-    await wait(this, 3400);
-    audio.stopHymn();
-    if (G.loop === 'A' && this.night === 1) {
-      this.cameras.main.fadeOut(1200, 230, 232, 236);
-      await wait(this, 1250);
-      audio.fire(false);
-      this.scene.start('Travel', { day: 2 });
+    let chosen = '';
+    await card('Before sleep', 'Choose one thing to do by the fire tonight.',
+      acts.map(a => ({ label: a.label, hint: a.hint, run: () => { chosen = a.id; } })),
+      { kicker: 'Evening', side: true });
+    const a = acts.find(x => x.id === chosen)!;
+    if (a.id === 'write') {
+      await card('The journal', 'Hannah opens the journal on her knee. What does she write tonight?',
+        ENTRY_CHOICES.map(e => ({ label: e.label, run: () => write(e.text) })), { kicker: 'Writing', side: true });
+      toast('Hannah writes by the fire.');
     } else {
-      audio.fire(false);
-      this.cameras.main.fadeOut(1000, 20, 18, 16);
-      await wait(this, 1050);
-      this.finish();
+      toast(a.run());
+      if (n.lines[a.id]) write(n.lines[a.id]);
     }
+    updateHud();
+    await wait(this, a.id === 'sing' ? Math.min(60000, (this.singing || 4) * 1000) : 1800);
+    toast(nightCost(n.cold, a.id === 'tend'));
+    const died = checkDeaths();
+    updateHud();
+    if (died.length) {
+      narrate(`In the night, ${died.map(p => p.name).join(' and ')} stopped breathing.`, 5200);
+      audio.stopHymn();
+      await wait(this, 5600);
+    } else {
+      narrate(n.close, 3400);
+      await wait(this, 3600);
+    }
+    audio.stopHymn();
+    advance(this, died.length ? [8, 8, 10] : [20, 18, 16], 1400);
   }
 
   private sing() {
     this.singing = audio.hymn('camp');
-    if (!this.singing) { this.singing = 6; toast('(Sound is off. The family sings a hymn by the fire.)'); }
+    if (!audio.ctx || audio.muted) toast('(Sound is off. The family sings “All Is Well” by the fire.)');
     const skip = document.createElement('button');
     skip.className = 'skip'; skip.textContent = 'Continue';
     skip.addEventListener('click', () => { audio.stopHymn(); this.singing = 0.1; this.resumeWait?.(); skip.remove(); });
@@ -112,15 +152,6 @@ export class Camp extends Phaser.Scene {
     this.time.delayedCall(this.singing * 1000, () => skip.remove());
   }
   resumeWait?: () => void;
-
-  private finish() {
-    journalPage(`Hannah Pryor’s journal`, G.loop === 'A'
-      ? 'Two days, a mile of ice, and nine miles of Iowa mud frozen hard. The trail ahead is more than a thousand miles.'
-      : 'One mile of ice. More than a thousand miles to go.', [
-      { label: G.loop === 'A' ? 'Try loop B: walk the ice' : 'Try loop A: day and camp', run: () => { clear(); this.scene.start('Title'); setTimeout(() => (document.getElementById(G.loop === 'A' ? 'loopB' : 'loopA') as HTMLButtonElement | null)?.focus(), 1200); } },
-      { label: 'Back to the title', run: () => { clear(); this.scene.start('Title'); } },
-    ]);
-  }
 
   update(_t: number, dms: number) {
     const dt = dms / 1000;
@@ -137,7 +168,7 @@ export class Camp extends Phaser.Scene {
 }
 
 /** Wait that a "Continue" button can cut short (used while the family sings). */
-function wait(scene: Camp, ms: number) {
+export function wait(scene: Phaser.Scene & { resumeWait?: () => void }, ms: number) {
   return new Promise<void>(res => {
     let done = false;
     const finish = () => { if (!done) { done = true; scene.resumeWait = undefined; res(); } };
