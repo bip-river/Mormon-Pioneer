@@ -92,6 +92,33 @@ void main(){
     for (int i=0;i<8;i++){ float a = float(i)*0.785; vec2 o = vec2(cos(a), sin(a))*px*9.0; vec3 s = col(uv+o); b += max(s-0.62, 0.0); }
     c += b/8.0*0.9;
     c *= 0.96 + 0.06*noise(fc*0.9 + time*40.0);
+  } else if (mode == 3) {
+    // daguerreotype: silver monochrome, mirror sheen, hand tint only where color is strong
+    vec3 base = col(uv);
+    float l = lum(base);
+    float lp = pow(l, 1.0/2.2); float sil = smoothstep(0.12, 0.85, lp); sil = sil*sil*(3.0-2.0*sil);
+    vec3 silverP = mix(vec3(0.06,0.065,0.07), vec3(0.93,0.93,0.9), sil);
+    float sat = max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b));
+    silverP = mix(silverP, silverP*vec3(1.3,0.8,0.72), smoothstep(0.05, 0.2, sat) * step(base.b, base.r) * 0.7 * step(lin(texture2D(tDepth, uv).r), 80.0));   // hand tint, on the people only
+    silverP *= 1.0 + smoothstep(0.9, 0.0, length(uv - vec2(0.35, 0.3))) * 0.08;                          // mirror sheen
+    silverP *= 0.94 + 0.08*noise(fc*0.7);
+    silverP -= smoothstep(0.985, 1.0, noise(fc/2.0 + 31.0)) * 0.2;                                        // dust
+    c = pow(max(silverP, 0.0), vec3(2.2));
+  } else if (mode == 4) {
+    // journal: ink line from depth edges and folds of tone, sepia wash only in shadows, on the page
+    float d0 = lin(texture2D(tDepth, uv).r);
+    float dx = lin(texture2D(tDepth, uv+vec2(px.x,0.0)).r) - lin(texture2D(tDepth, uv-vec2(px.x,0.0)).r);
+    float dy = lin(texture2D(tDepth, uv+vec2(0.0,px.y)).r) - lin(texture2D(tDepth, uv-vec2(0.0,px.y)).r);
+    float de = length(vec2(dx,dy)) / (d0*d0*0.004 + 0.06);
+    float ink = smoothstep(0.35, 0.9, de * (0.7 + 0.6*noise(fc/3.0)));
+    float l = pow(lum(col(uv)), 1.0/2.2);
+    float hatch = step(0.6, fract((fc.x + fc.y) / 6.0)) * smoothstep(0.5, 0.3, l) * 0.5 * step(d0, 120.0);
+    vec3 pageC = vec3(0.93,0.88,0.78) * (0.92 + 0.1*pap);
+    vec3 wash = mix(pageC, vec3(0.62,0.5,0.38), smoothstep(0.75, 0.35, l) * 0.45 * step(d0, 150.0));
+    float sat = max(col(uv).r, max(col(uv).g, col(uv).b)) - min(col(uv).r, min(col(uv).g, col(uv).b));
+    wash = mix(wash, wash*vec3(1.0,0.72,0.62), smoothstep(0.15,0.35,sat)*0.6);
+    c = mix(wash, vec3(0.17,0.13,0.11), max(ink, hatch*0.6));
+    c = pow(c, vec3(2.2));
   } else {
     float d0 = lin(texture2D(tDepth, uv).r);
     float dx = lin(texture2D(tDepth, uv+vec2(px.x,0.0)).r) - lin(texture2D(tDepth, uv-vec2(px.x,0.0)).r);

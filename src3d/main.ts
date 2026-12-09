@@ -42,7 +42,7 @@ scene.add(trees(150, i => { const x = RIVER_E + 14 + (i * 37 % 140), z = -190 + 
 scene.add(trees(60, i => { const x = -12 - (i * 29 % 70), z = -200 + (i * 71 % 400); return Math.abs(z + 18) < 30 && x < -60 ? null : [x, z]; }));
 
 const painter = new Painter(renderer, Math.floor(innerWidth * DPR), Math.floor(innerHeight * DPR));
-let style = Math.max(0, Math.min(2, Number(params.get('style') ?? 0)));
+let style = Math.max(0, Math.min(4, Number(params.get('style') ?? 0)));
 
 // ---------- the Pryors ----------
 const hannah = person('woman', { coat: '#3d4a5c', accent: '#9a3b2e', baby: true });
@@ -119,7 +119,7 @@ function showNext(ms: number) {
   line.textContent = t; line.classList.add('on'); lineUntil = performance.now() + ms;
   setTimeout(() => { line.classList.remove('on'); setTimeout(() => { S.lineQ.shift(); showNext(ms); }, 1700); }, ms);
 }
-const tools = h('div', 'tools', `<button id="sty" type="button">Style: <b>${STYLES[style]}</b></button><button id="vw" type="button">View: <b>Over the shoulder</b></button>`);
+const tools = h('div', 'tools', `<button id="sty" type="button">Style: <b>${STYLES[style] ?? 'Concept'}</b></button><button id="vw" type="button">View: <b>Over the shoulder</b></button>`);
 ui.appendChild(tools);
 const singBtn = h('button', 'sing', 'Sing') as HTMLButtonElement; singBtn.type = 'button'; ui.appendChild(singBtn);
 const hint = h('div', 'hint', 'Left thumb: walk · right thumb: look around · hold <b>Sing</b>'); ui.appendChild(hint);
@@ -127,7 +127,7 @@ const stickEl = h('div', 'stick', '<i></i>'); ui.appendChild(stickEl);
 const fade = h('div', 'fade'); ui.appendChild(fade);
 if (!matchMedia('(pointer: coarse)').matches) hint.innerHTML = 'W A S D: walk · drag the mouse: look around · hold <b>Space</b> to sing · 1 2 3: styles · V: view';
 
-function setStyle(n: number) { style = (n + 3) % 3; tools.querySelector('#sty b')!.textContent = STYLES[style]; }
+function setStyle(n: number) { style = (n + 3) % 3; tools.querySelector('#sty b')!.textContent = STYLES[style] ?? 'Concept'; }
 function setView(v: 0 | 1) { S.view = v; tools.querySelector('#vw b')!.textContent = v ? 'First person' : 'Over the shoulder'; hannah.g.visible = !v; shawl.mesh.visible = !v; }
 tools.querySelector('#sty')!.addEventListener('click', () => setStyle(style + 1));
 tools.querySelector('#vw')!.addEventListener('click', () => setView(S.view ? 0 : 1));
@@ -345,7 +345,7 @@ function frame(now: number) {
   }
 
   painter.render(scene, camera, style, S.t, S.warmth);
-  (window as any).__look = { S, fps: Math.round(fps) };
+  (window as any).__look = { S, fps: Math.round(fps), hannah: hannah.g, cam: camera };
 }
 requestAnimationFrame(frame);
 

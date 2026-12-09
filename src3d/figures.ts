@@ -34,10 +34,11 @@ export function person(kind: Kind, o: { coat: string; accent: string; baby?: boo
     body.add(mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.42, 8), coat, 0, 1.18));
     shawlMat = lam(o.accent);
     body.add(mesh(new THREE.ConeGeometry(0.3, 0.34, 9, 1, true), shawlMat, 0, 1.25));      // shawl over the shoulders
-    // bonnet: a deep hood that hides the face
-    const bonnet = mesh(new THREE.SphereGeometry(0.16, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), lam('#efe6d4'), 0, 1.49, -0.03);
-    bonnet.rotation.x = 1.25;   // tipped back: covers the back of the head, open toward the (unseen) face body.add(bonnet);
-    body.add(mesh(new THREE.SphereGeometry(0.095, 8, 6), skin, 0, 1.47, 0.03));
+    // bonnet: a deep cream hood with a brim; the face stays in its shadow
+    const cream = lam('#efe6d4');
+    const bonnet = mesh(new THREE.SphereGeometry(0.13, 12, 9), cream, 0, 1.49, -0.02); bonnet.scale.set(1, 1.05, 1.15); body.add(bonnet);
+    const brim = mesh(new THREE.TorusGeometry(0.115, 0.035, 6, 14), cream, 0, 1.5, 0.08); body.add(brim);
+    body.add(mesh(new THREE.CircleGeometry(0.1, 12), lam('#3a2f2a'), 0, 1.49, 0.1));   // the shadowed face
     shawlAnchor = new THREE.Object3D(); shawlAnchor.position.set(0, 1.32, -0.2); body.add(shawlAnchor);
     // legs hidden under the skirt still move the hem
   } else {
