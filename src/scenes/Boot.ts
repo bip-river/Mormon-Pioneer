@@ -1,10 +1,13 @@
 import * as Phaser from 'phaser';
 import * as art from '../art';
+import { boot, step } from '../diag';
+import { canvas } from '../paint';
 
 /** Paints every texture once, in small steps so the page stays responsive. */
 export class Boot extends Phaser.Scene {
   constructor() { super('Boot'); }
   async create() {
+    step('preparing to paint');
     const bar = document.getElementById('loading');
     const jobs: [string, () => HTMLCanvasElement][] = [
       ['sky', () => art.skyDay()],
@@ -36,10 +39,18 @@ export class Boot extends Phaser.Scene {
     ];
     for (let i = 0; i < jobs.length; i++) {
       const [key, fn] = jobs[i];
-      this.textures.addCanvas(key, fn());
+      step(`painting ${key} (${i + 1} of ${jobs.length})`);
+      let c: HTMLCanvasElement;
+      try { c = fn(); } catch (e) {
+        console.error(`Painting ${key} failed`, e);
+        [c] = canvas(8, 8); // keep going with a blank texture rather than freezing
+      }
+      step(`uploading ${key} (${i + 1} of ${jobs.length})`);
+      this.textures.addCanvas(key, c);
       if (bar) bar.style.setProperty('--p', `${Math.round(((i + 1) / jobs.length) * 100)}%`);
       await new Promise(r => setTimeout(r, 0));
     }
+    boot.done = true;
     document.getElementById('loading')?.remove();
     this.scene.start('Title');
   }
