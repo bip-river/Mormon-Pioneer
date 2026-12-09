@@ -28,6 +28,7 @@ export class Title extends Phaser.Scene {
       <p>Nauvoo, February 1846. The Mississippi has frozen hard enough to carry a wagon. The Pryors mean to cross before it thaws, and walk on into Iowa’s spring mud.</p>
       <p class="sub">Hold to walk. Stand still when the ice speaks. About 20 to 30 minutes. Progress saves on this device.</p>
       <div class="loops">
+        <button class="loop new" id="drive"><b>The ice crossing <em>new test</em></b><span>Drive the team across the frozen Mississippi, seen from above. About 10 minutes.</span></button>
         ${saved ? `<button class="loop" id="cont"><b>Continue</b><span>Pick up where you left off.</span></button>` : ''}
         <button class="loop" id="begin"><b>${saved ? 'Begin again' : 'Begin'}</b><span>${saved ? 'Start Chapter One over from Nauvoo. Your saved journey will be replaced.' : 'Nauvoo to Locust Creek, February to April 1846.'}</span></button>
       </div>
@@ -41,11 +42,18 @@ export class Title extends Phaser.Scene {
     const go = (fresh: boolean) => {
       audio.unlock();
       audio.setMuted(!settings.sound);
+      audio.loadSamples();
       if (fresh || !load()) { clearSave(); reset(); }
       panel.remove();
       this.cameras.main.fadeOut(700, 20, 24, 32);
       this.time.delayedCall(720, () => startCurrent(this));
     };
+    panel.querySelector('#drive')!.addEventListener('click', () => {
+      audio.unlock(); audio.setMuted(!settings.sound); audio.loadSamples();
+      reset(); panel.remove();
+      this.cameras.main.fadeOut(700, 230, 234, 238);
+      this.time.delayedCall(720, () => this.scene.start('Drive'));
+    });
     panel.querySelector('#begin')!.addEventListener('click', () => go(true));
     panel.querySelector('#cont')?.addEventListener('click', () => go(false));
     const snd = panel.querySelector<HTMLButtonElement>('#snd')!;

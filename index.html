@@ -130,6 +130,35 @@ button:focus-visible{outline:3px solid #e2b64a;outline-offset:2px}
 #rotate{display:none}
 @media (orientation:portrait) and (max-width:700px){#rotate{display:grid;position:fixed;inset:0;z-index:20;place-items:center;background:#141820;color:#e8e3d8;text-align:center;padding:24px}#rotate b{display:block;font-family:"IM Fell English",Georgia,serif;font-weight:400;font-size:30px;margin-bottom:8px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* the ice crossing: driving controls in the thumb corners, almost no HUD */
+.drive{position:absolute;inset:0;pointer-events:none}
+.drive button{pointer-events:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.drive .chip{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;background:var(--ui-bg);padding:8px 12px;border-radius:8px;font-family:"IM Fell English",Georgia,serif;font-size:18px;transition:opacity 1.2s}
+.drive .chip span{display:block;font-family:"Source Sans 3",sans-serif;font-size:13px;color:#4d5560}.drive .chip.out{opacity:0}
+.drive .famb{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));background:var(--ui-bg);border:0;border-radius:99px;min-height:44px;padding:0 16px;font-weight:600}
+.drive .pad{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:10px}
+.drive .pad.l{left:max(14px,env(safe-area-inset-left))}.drive .pad.r{right:max(14px,env(safe-area-inset-right))}
+.drive .pad button{width:86px;height:86px;border-radius:50%;border:2px solid rgba(40,44,52,.25);background:rgba(250,247,240,.86);font-family:"IM Fell English",Georgia,serif;font-size:21px;color:#23303c;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.drive .pad button small{font-family:"Source Sans 3",sans-serif;font-size:11px;color:#5a6270;margin-top:4px}
+.drive .pad button:active{background:#e8dcc0;transform:scale(.96)}
+.drive.foot .pad{opacity:.25;pointer-events:none}.drive.foot .pad button{pointer-events:none}
+.drive .mid{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.drive .act{background:var(--blue);color:#fff;border:0;border-radius:99px;min-height:48px;padding:0 20px;font-weight:600;white-space:nowrap}
+.drive .gear{position:absolute;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 96px);right:max(14px,env(safe-area-inset-right));background:var(--ui-bg);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:600}
+.drive.foot .gear{right:auto;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}
+.drive .say{position:absolute;top:max(64px,calc(env(safe-area-inset-top) + 54px));left:50%;transform:translateX(-50%);width:min(620px,70vw);background:var(--ui-bg);padding:12px 18px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);transition:opacity .5s;animation:sayin .4s ease-out}
+.drive .say p{margin:0;font-size:17px;line-height:1.4}
+.drive .say.imp{pointer-events:auto;cursor:pointer;border-left:4px solid var(--blue)}
+.drive .say .tap{display:block;margin-top:6px;font-size:13px;color:var(--blue);font-weight:600;text-align:right}
+.drive .say.out{opacity:0}
+@keyframes sayin{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.drive .pull{pointer-events:auto;top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 8px)}
+#ui:has(.drive) #captions{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px)}
+.fampanel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,88vw);background:var(--ui-bg);padding:16px 20px;border-radius:10px;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.fampanel h2{margin:0 0 6px;font-family:"IM Fell English",Georgia,serif}.fampanel ul{margin:0 0 8px;padding-left:18px}.fampanel li{margin:3px 0}
+.loop.new{border-color:var(--blue);grid-column:1/-1}.loop.new em{font-style:normal;font-size:12px;background:var(--blue);color:#fff;padding:1px 7px;border-radius:99px;margin-left:6px;vertical-align:middle}
+@media (max-height:500px){.drive .pad button{width:72px;height:72px;font-size:18px}.drive .gear{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px)}.drive .say{top:max(56px,env(safe-area-inset-top));width:min(560px,62vw)}.drive .say p{font-size:15px}}
 </style>
 </head>
 <body>

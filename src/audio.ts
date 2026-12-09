@@ -85,6 +85,7 @@ class Engine {
   /** Crackling fire for the night camp. */
   fire(on: boolean) {
     clearInterval(this.fireTimer);
+    if (this.buffers.fire) { this.bed('fire', on ? 0.55 : 0); if (on) caption('fire', 'The campfire crackles'); return; }
     if (!on || !this.ctx) return;
     caption('fire', 'The campfire crackles');
     this.fireTimer = window.setInterval(() => {
@@ -126,6 +127,7 @@ class Engine {
   /** Rain on canvas and mud, level 0..1. */
   rain(level: number) {
     if (!this.ctx) { if (level > 0) caption('rain', 'Rain'); return; }
+    if (this.buffers.rain) { this.bed('rain', level * 0.6); if (level > 0) caption('rain', level > 0.6 ? 'Heavy rain' : 'Rain', 5000); return; }
     const c = this.ctx;
     if (!this.rainGain) {
       const src = this.noiseSrc();
@@ -181,6 +183,130 @@ class Engine {
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04);
     g.gain.setValueAtTime(vol, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
     o.connect(lp).connect(g); this.out(g, 0.35); o.start(t); o.stop(t + dur + 0.1); this.hymnNodes.push(o);
+  }
+
+  // ---------- Recorded sounds (public domain / CC0; see public/audio/CREDITS.md) ----------
+  private buffers: Record<string, AudioBuffer> = {};
+  private violin: [number, string][] = [];
+  private loops: Record<string, { src: AudioBufferSourceNode; g: GainNode }> = {};
+
+  /** Fetch and decode the recordings. Safe to call more than once; resolves even if some fail. */
+  async loadSamples(base = './audio/') {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    const get = async (name: string) => {
+      if (this.buffers[name]) return;
+      try { const r = await fetch(`${base}${name}.mp3`); this.buffers[name] = await c.decodeAudioData(await r.arrayBuffer()); } catch { /* play on without it */ }
+    };
+    let map: Record<string, number> = {};
+    try { map = await (await fetch(`${base}violin.json`)).json(); } catch { /* none */ }
+    this.violin = Object.entries(map).map(([k, v]) => [v as number, k] as [number, string]).sort((a, b) => a[0] - b[0]);
+    await Promise.all(['fire', 'rain', 'ox1', 'ox2', 'creak1', 'creak2', ...this.violin.map(v => v[1])].map(get));
+  }
+  get samplesReady() { return this.violin.length > 0 && this.violin.every(([, k]) => this.buffers[k]); }
+
+  /** Play a recording once. rate shifts pitch and speed together. */
+  play(name: string, o: { vol?: number; rate?: number; at?: number; wet?: number; dur?: number } = {}) {
+    const b = this.buffers[name];
+    if (!this.ctx || !b) return;
+    const c = this.ctx, t = o.at ?? c.currentTime;
+    const src = c.createBufferSource(); src.buffer = b; src.playbackRate.value = o.rate ?? 1;
+    const g = c.createGain(); g.gain.value = o.vol ?? 0.6;
+    src.connect(g); this.out(g, o.wet ?? 0.2);
+    if (o.dur) { g.gain.setValueAtTime(o.vol ?? 0.6, t + o.dur); g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur + 0.25); src.start(t); src.stop(t + o.dur + 0.3); }
+    else src.start(t);
+    return src;
+  }
+
+  /** A looping bed (fire, rain) faded to a level; 0 stops it. */
+  bed(name: string, level: number) {
+    const b = this.buffers[name];
+    if (!this.ctx || !b) return;
+    const c = this.ctx;
+    let l = this.loops[name];
+    if (!l && level > 0) {
+      const src = c.createBufferSource(); src.buffer = b; src.loop = true;
+      const g = c.createGain(); g.gain.value = 0;
+      src.connect(g); this.out(g, 0.1); src.start();
+      l = this.loops[name] = { src, g };
+    }
+    if (l) l.g.gain.setTargetAtTime(level, c.currentTime, 0.8);
+  }
+
+  /** The oxen low. */
+  moo(vol = 0.5) { this.play(Math.random() < 0.5 ? 'ox1' : 'ox2', { vol, rate: 0.62 + Math.random() * 0.1, wet: 0.3 }); caption('ox', 'An ox lows'); }
+  /** The wagon's wood working against itself. */
+  woodCreak(vol = 0.25) {
+    const n = Math.random() < 0.5 ? 'creak1' : 'creak2';
+    if (!this.buffers[n]) { this.creak(); return; }
+    this.play(n, { vol, rate: 0.7 + Math.random() * 0.35, dur: 0.6 + Math.random() * 0.8, wet: 0.15 });
+  }
+
+  /** A real violin: the nearest recorded note, retuned to the exact pitch. */
+  private fiddleNote(m: number, t: number, dur: number, vol: number) {
+    if (!this.violin.length) { this.fiddle(hz(m), t, dur, vol * 0.5); return; }
+    let best = this.violin[0];
+    for (const v of this.violin) if (Math.abs(v[0] - m) < Math.abs(best[0] - m)) best = v;
+    const b = this.buffers[best[1]];
+    if (!b || !this.ctx) return;
+    const c = this.ctx;
+    const src = c.createBufferSource(); src.buffer = b; src.playbackRate.value = Math.pow(2, (m - best[0]) / 12);
+    const g = c.createGain(); const len = Math.min(dur + 0.15, b.duration - 0.1);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05);
+    g.gain.setValueAtTime(vol, t + len * 0.85); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.2);
+    src.connect(g); this.out(g, 0.5); src.start(t, 0.03); src.stop(t + len + 0.3); this.hymnNodes.push(src);
+  }
+
+  /** "All Is Well" on a real fiddle, with a soft drone under it. Returns seconds. */
+  fiddleHymn(o: { verses?: number; bpm?: number; low?: boolean; onBar?: (v: number, b: number) => void } = {}): number {
+    this.stopHymn();
+    const verses = o.verses ?? 1, beat = 60 / (o.bpm ?? 70), barLen = 4 * beat, lead = 0.2;
+    const total = verses * ALL_IS_WELL.length * barLen;
+    if (o.onBar) for (let v = 0; v < verses; v++) ALL_IS_WELL.forEach((_, b) => this.hymnTimers.push(window.setTimeout(() => o.onBar!(v, b), (lead + (v * 16 + b) * barLen) * 1000)));
+    caption('music', 'A fiddler in the company plays “All Is Well”', 6000);
+    if (!this.ctx) return total;
+    let t = this.ctx.currentTime + lead;
+    for (let v = 0; v < verses; v++) ALL_IS_WELL.forEach(bar => {
+      for (const [m, b] of bar) { if (m) this.fiddleNote(m - (o.low ? 12 : 0), t, b * beat, 0.5); t += b * beat; }
+    });
+    this.hymnEnd = t;
+    return total;
+  }
+
+  /** A teamster's call: "Gee!", "Haw!", "Whoa!", "Giddap!" — a short shout, captioned. */
+  call(word: string) {
+    caption('call', `Thomas: “${word}!”`, 1800);
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    const p0 = word === 'Whoa' ? 160 : 190;
+    o.frequency.setValueAtTime(p0, t); o.frequency.linearRampToValueAtTime(p0 * 1.15, t + 0.08); o.frequency.exponentialRampToValueAtTime(p0 * (word === 'Whoa' ? 0.7 : 0.85), t + 0.35);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    const F = word === 'Whoa' ? [500, 850, 2400] : word === 'Gee' ? [300, 2300, 3000] : [700, 1200, 2500];
+    F.forEach((f, i) => { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 8; const fg = c.createGain(); fg.gain.value = [3, 1.6, 0.6][i]; o.connect(bp).connect(fg).connect(g); });
+    this.out(g, 0.35); o.start(t); o.stop(t + 0.45);
+  }
+
+  /** A footstep crunching in snow. */
+  crunch(vol = 0.06) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = this.noiseSrc(); const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400 + Math.random() * 900; bp.Q.value = 0.9;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    s.connect(bp).connect(g); this.out(g, 0.05); s.start(t, Math.random()); s.stop(t + 0.16);
+  }
+
+  /** Thin ice complaining under weight: quick dry ticks and a rising whine. */
+  crackle(level = 1) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    for (let i = 0; i < 3 + level * 4; i++) {
+      const s = this.noiseSrc(); const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
+      const g = c.createGain(); const tt = t + Math.random() * 0.4;
+      g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.08 * level, tt + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.03);
+      s.connect(hp).connect(g); this.out(g, 0.4); s.start(tt, Math.random()); s.stop(tt + 0.05);
+    }
+    caption('ice', 'The ice crackles underfoot', 1500);
   }
 
   get hymnPlaying() { return !!this.ctx && this.ctx.currentTime < this.hymnEnd; }

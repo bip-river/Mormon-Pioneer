@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import * as art from '../art';
 import { boot, step } from '../diag';
 import { canvas } from '../paint';
+import * as top from '../artTop';
 
 /** Paints every texture once, in small steps so the page stays responsive. */
 export class Boot extends Phaser.Scene {
@@ -58,6 +59,16 @@ export class Boot extends Phaser.Scene {
       ['campRain', () => art.campNight(15, 'rain')],
       ['campSpring', () => art.campNight(16, 'spring')],
     ];
+    // the ice crossing, seen from above
+    for (let i = 0; i * top.CHUNK < top.WORLD_W; i++) jobs.push([`ground${i}`, () => top.groundChunk(i)]);
+    jobs.push(['treeTop', () => top.treeTop(5)], ['wagonTop', () => top.wagonTop(0)], ['wagonTopB', () => top.wagonTop(1)],
+      ['team0', () => top.teamTop(0)], ['team1', () => top.teamTop(1)], ['teamB0', () => top.teamTop(0, 1)],
+      ['sledgeTop', () => top.sledgeTop()], ['hatTop', () => top.hatTop()], ['stakeTop', () => top.stakeTop()],
+      ['templeSmall', () => top.templeSmall()], ['ring', () => top.ring()]);
+    const people: [string, top.TopKind, { baby?: boolean; wet?: boolean }][] = [
+      ['p_man', 'man', {}], ['p_manWet', 'man', { wet: true }], ['p_hannah', 'woman', { baby: true }], ['p_hannahWet', 'woman', { baby: true, wet: true }],
+      ['p_girl', 'girl', {}], ['p_boy', 'boy', {}], ['p_boyWet', 'boy', { wet: true }], ['p_stranger', 'stranger', {}], ['p_strangerW', 'strangerW', {}]];
+    for (const [k, kind, o] of people) for (const f of [0, 1]) jobs.push([`${k}${f}`, () => top.personTop(kind, f, o)]);
 
     for (let i = 0; i < jobs.length; i++) {
       const [key, fn] = jobs[i];

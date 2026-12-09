@@ -8,6 +8,7 @@ import { Camp } from './scenes/Camp';
 import { Walk } from './scenes/Walk';
 import { Burial } from './scenes/Burial';
 import { Finale } from './scenes/Finale';
+import { Drive } from './scenes/Drive';
 
 import { G } from './state';
 const params = new URLSearchParams(location.search);
@@ -22,5 +23,8 @@ new Phaser.Game({
   height: 720,
   backgroundColor: '#141820',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [Boot, Title, Walk, Camp, Burial, Finale],
+  // One texture per draw batch. With several, some rotated sprites were drawn clipped (seen in the
+  // ice crossing). The extra draw calls cost little at this sprite count. ?mt=N overrides for testing.
+  render: { maxTextures: params.has('mt') ? Number(params.get('mt')) : 1 },
+  scene: [Boot, Title, Walk, Camp, Burial, Finale, Drive],
 });
