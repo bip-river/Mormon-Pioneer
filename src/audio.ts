@@ -1,0 +1,223 @@
+// All sound is synthesized live with the Web Audio API: wind, fire, wheels, the ice,
+// and a hymn-style cue played on a "fiddle", a reed organ, and the family's voices.
+// The melody is an ORIGINAL tune written in the style of an 1840s hymn; real
+// public-domain hymn themes come in a later pass, transcribed from period scores.
+
+import { caption } from './ui';
+
+type Note = [midi: number, beats: number];
+// D major, 4/4, four phrases of four bars.
+const MELODY: Note[] = [
+  [66, 1], [69, 1], [71, 1], [69, 1], [74, 2], [73, 1], [71, 1], [69, 1], [66, 1], [67, 1], [69, 1], [69, 4],
+  [69, 1], [71, 1], [74, 1], [73, 1], [71, 2], [69, 2], [67, 1], [66, 1], [64, 1], [66, 1], [64, 4],
+  [74, 1], [74, 1], [76, 1], [78, 1], [79, 2], [78, 1], [76, 1], [74, 1], [71, 1], [73, 1], [74, 1], [76, 4],
+  [78, 1], [76, 1], [74, 1], [71, 1], [69, 2], [74, 1], [71, 1], [69, 1], [66, 1], [64, 1], [64, 1], [62, 4],
+];
+// One chord per bar (root, third, fifth as MIDI), 16 bars.
+const D = [50, 54, 57], G = [43, 47, 50], A = [45, 49, 52], Bm = [47, 50, 54], Em = [40, 43, 47];
+const CHORDS = [D, G, D, A, D, G, Em, A, D, G, Bm, A, D, G, A, D];
+const BPM = 70;
+
+const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+
+class Engine {
+  ctx: AudioContext | null = null;
+  master!: GainNode;
+  verb!: ConvolverNode;
+  verbIn!: GainNode;
+  muted = false;
+  private noise!: AudioBuffer;
+  private windGain: GainNode | null = null;
+  private fireTimer = 0;
+  private hymnNodes: AudioScheduledSourceNode[] = [];
+  private hymnEnd = 0;
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AC) return;
+      const c = (this.ctx = new AC());
+      this.master = c.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.9;
+      const comp = c.createDynamicsCompressor();
+      this.master.connect(comp).connect(c.destination);
+      // Open-air reverb: a long, soft noise tail.
+      const len = c.sampleRate * 2.8;
+      const ir = c.createBuffer(2, len, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+      }
+      this.verb = c.createConvolver(); this.verb.buffer = ir;
+      this.verbIn = c.createGain(); this.verbIn.gain.value = 0.35;
+      this.verbIn.connect(this.verb).connect(this.master);
+      this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+      const nd = this.noise.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    }
+    this.ctx.resume().catch(() => {});
+  }
+
+  setMuted(m: boolean) {
+    this.muted = m;
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.1);
+  }
+
+  private out(g: AudioNode, wet = 0.3) {
+    g.connect(this.master);
+    if (wet > 0) { const s = this.ctx!.createGain(); s.gain.value = wet; g.connect(s).connect(this.verbIn); }
+  }
+
+  private noiseSrc() {
+    const s = this.ctx!.createBufferSource(); s.buffer = this.noise; s.loop = true; return s;
+  }
+
+  /** Steady winter wind, level 0..1. */
+  wind(level: number) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    if (!this.windGain) {
+      const src = this.noiseSrc();
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 0.6;
+      const lfo = c.createOscillator(); lfo.frequency.value = 0.09;
+      const lg = c.createGain(); lg.gain.value = 260;
+      lfo.connect(lg).connect(bp.frequency); lfo.start();
+      this.windGain = c.createGain(); this.windGain.gain.value = 0;
+      src.connect(bp).connect(this.windGain); this.out(this.windGain, 0.1); src.start();
+    }
+    this.windGain.gain.setTargetAtTime(level * 0.22, c.currentTime, 1.2);
+    if (level > 0) caption('wind', 'Wind over the river');
+  }
+
+  /** Crackling fire for the night camp. */
+  fire(on: boolean) {
+    clearInterval(this.fireTimer);
+    if (!on || !this.ctx) return;
+    caption('fire', 'The campfire crackles');
+    this.fireTimer = window.setInterval(() => {
+      if (!this.ctx || Math.random() < 0.4) return;
+      const c = this.ctx, t = c.currentTime;
+      const s = this.noiseSrc(); const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800 + Math.random() * 2500;
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05 + Math.random() * 0.08, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03 + Math.random() * 0.05);
+      s.connect(hp).connect(g); this.out(g, 0.05); s.start(t, Math.random()); s.stop(t + 0.12);
+    }, 70);
+  }
+
+  /** A wooden creak and thump from the wagon. */
+  creak() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(180 + Math.random() * 60, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.25);
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 6;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(bp).connect(g); this.out(g, 0.15); o.start(t); o.stop(t + 0.35);
+  }
+
+  /** The river ice groaning under weight: a deep boom and a high singing crack. */
+  groan() {
+    if (!this.ctx) { caption('ice', 'The ice groans'); return; }
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(32, t + 2.2);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+    o.connect(g); this.out(g, 0.5); o.start(t); o.stop(t + 2.5);
+    // the eerie "pew" of ice under tension
+    const p = c.createOscillator(); p.type = 'sine';
+    p.frequency.setValueAtTime(2400, t + 0.1); p.frequency.exponentialRampToValueAtTime(300, t + 0.9);
+    const pg = c.createGain(); pg.gain.setValueAtTime(0.0001, t); pg.gain.exponentialRampToValueAtTime(0.06, t + 0.12); pg.gain.exponentialRampToValueAtTime(0.0001, t + 1);
+    p.connect(pg); this.out(pg, 0.8); p.start(t + 0.1); p.stop(t + 1.1);
+    caption('ice', 'The ice groans');
+  }
+
+  get hymnPlaying() { return !!this.ctx && this.ctx.currentTime < this.hymnEnd; }
+
+  /**
+   * Play the hymn cue. "solo": a lone fiddle on the trail. "camp": fiddle, reed organ,
+   * and the family singing in parts. Returns the length in seconds.
+   */
+  hymn(mode: 'solo' | 'camp', from = 0): number {
+    if (!this.ctx) return 0;
+    this.stopHymn();
+    const c = this.ctx, beat = 60 / BPM, t0 = c.currentTime + 0.15;
+    let t = t0, bar = 0, inBar = 0;
+    const notes = MELODY.slice(from);
+    for (const [m, b] of notes) {
+      const dur = b * beat;
+      this.fiddle(hz(m + (mode === 'solo' ? 0 : 12)), t, dur, mode === 'solo' ? 0.07 : 0.035);
+      if (mode === 'camp') {
+        this.voice(hz(m), t, dur, 0.06, [800, 1150, 2900]);        // women: melody
+        this.voice(hz(m - 12), t, dur, 0.045, [600, 1040, 2250]);  // men: octave below
+      }
+      inBar += b;
+      if (inBar >= 4) { inBar = 0; bar++; }
+      t += dur;
+    }
+    if (mode === 'camp') {
+      for (let i = 0; i < CHORDS.length; i++) this.organ(CHORDS[i].map(hz), t0 + i * 4 * beat, 4 * beat);
+    }
+    this.hymnEnd = t;
+    caption('music', mode === 'camp' ? 'The family sings a hymn by the fire' : 'A fiddle plays somewhere in the company');
+    return t - t0;
+  }
+
+  stopHymn() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const n of this.hymnNodes) { try { n.stop(t + 0.05); } catch { /* already stopped */ } }
+    this.hymnNodes = [];
+    this.hymnEnd = 0;
+  }
+
+  private fiddle(f: number, t: number, dur: number, vol: number) {
+    const c = this.ctx!;
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+    const vib = c.createOscillator(); vib.frequency.value = 5.4;
+    const vg = c.createGain(); vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(f * 0.007, t + Math.min(0.4, dur * 0.6));
+    vib.connect(vg).connect(o.frequency);
+    const body = c.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 520; body.Q.value = 1.2; body.gain.value = 6;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.8;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.07);
+    g.gain.setValueAtTime(vol, t + dur * 0.85); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
+    o.connect(body).connect(lp).connect(g); this.out(g, 0.45);
+    o.start(t); o.stop(t + dur + 0.2); vib.start(t); vib.stop(t + dur + 0.2);
+    this.hymnNodes.push(o, vib);
+  }
+
+  private voice(f: number, t: number, dur: number, vol: number, formants: number[]) {
+    const c = this.ctx!;
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+    o.detune.value = (Math.random() - 0.5) * 14;
+    const vib = c.createOscillator(); vib.frequency.value = 4.8 + Math.random();
+    const vg = c.createGain(); vg.gain.value = f * 0.005; vib.connect(vg).connect(o.frequency);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.12);
+    g.gain.setValueAtTime(vol, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.2);
+    formants.forEach((ff, i) => {
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = ff; bp.Q.value = 9;
+      const fg = c.createGain(); fg.gain.value = [1, 0.5, 0.18][i] * 3;
+      o.connect(bp).connect(fg).connect(g);
+    });
+    this.out(g, 0.6);
+    o.start(t); o.stop(t + dur + 0.3); vib.start(t); vib.stop(t + dur + 0.3);
+    this.hymnNodes.push(o, vib);
+  }
+
+  private organ(fs: number[], t: number, dur: number) {
+    const c = this.ctx!;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.025, t + 0.35);
+    g.gain.setValueAtTime(0.025, t + dur - 0.2); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.3);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300;
+    lp.connect(g); this.out(g, 0.5);
+    for (const f of [...fs, fs[0] / 2]) {
+      for (const d of [-6, 6]) {
+        const o = c.createOscillator(); o.type = 'square'; o.frequency.value = f; o.detune.value = d;
+        o.connect(lp); o.start(t); o.stop(t + dur + 0.4); this.hymnNodes.push(o);
+      }
+    }
+  }
+}
+
+export const audio = new Engine();
