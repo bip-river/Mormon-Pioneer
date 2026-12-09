@@ -8,14 +8,26 @@ export const STYLES = ['Gouache', 'Soft light', 'Ink and wash'];
 
 export class Painter {
   rt: THREE.WebGLRenderTarget;
-  mat: THREE.ShaderMaterial;
+  acc: THREE.WebGLRenderTarget[]; accI = 0;
+  mat: THREE.ShaderMaterial; blend: THREE.ShaderMaterial; blendScene = new THREE.Scene();
   quad: THREE.Mesh; cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); scene = new THREE.Scene();
   constructor(private renderer: THREE.WebGLRenderer, w: number, h: number) {
     this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(w, h), samples: 0 });
+    const mk = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
+    this.acc = [mk(), mk()];
+    this.blend = new THREE.ShaderMaterial({
+      uniforms: { tPrev: { value: null }, tCur: { value: this.rt.texture }, w: { value: 1 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `uniform sampler2D tPrev, tCur; uniform float w; varying vec2 vUv;
+        void main(){ gl_FragColor = vec4(mix(texture2D(tPrev, vUv).rgb, texture2D(tCur, vUv).rgb, w), 1.0); }`,
+      depthTest: false, depthWrite: false,
+    });
+    const bq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blend); bq.frustumCulled = false; this.blendScene.add(bq);
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         tCol: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture }, res: { value: new THREE.Vector2(w, h) },
         mode: { value: 0 }, time: { value: 0 }, near: { value: 0.1 }, far: { value: 1200 }, warmth: { value: 0 },
+        tAcc: { value: null }, expo: { value: 0 },
       },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: FRAG,
@@ -25,12 +37,20 @@ export class Painter {
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
   }
-  setSize(w: number, h: number) { this.rt.setSize(w, h); (this.mat.uniforms.res.value as THREE.Vector2).set(w, h); }
-  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, mode: number, t: number, warmth: number) {
+  setSize(w: number, h: number) { this.rt.setSize(w, h); this.acc.forEach(a => a.setSize(w, h)); (this.mat.uniforms.res.value as THREE.Vector2).set(w, h); }
+  /** accW > 0 folds this frame into the long exposure (1 starts a new plate); expo fades the silver in. */
+  render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, mode: number, t: number, warmth: number, accW = 0, expo = 0) {
     const u = this.mat.uniforms;
     u.mode.value = mode; u.time.value = t; u.near.value = cam.near; u.far.value = cam.far; u.warmth.value = warmth;
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(scene, cam);
+    if (accW > 0) {
+      const prev = this.acc[this.accI], next = this.acc[1 - this.accI];
+      this.blend.uniforms.tPrev.value = prev.texture; this.blend.uniforms.w.value = accW;
+      this.renderer.setRenderTarget(next); this.renderer.render(this.blendScene, this.cam);
+      this.accI = 1 - this.accI;
+    }
+    u.tAcc.value = this.acc[this.accI].texture; u.expo.value = expo;
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.scene, this.cam);
   }
@@ -38,7 +58,7 @@ export class Painter {
 
 const FRAG = /* glsl */`
 precision highp float;
-uniform sampler2D tCol; uniform sampler2D tDepth; uniform vec2 res; uniform int mode; uniform float time, near, far, warmth;
+uniform sampler2D tCol; uniform sampler2D tDepth; uniform sampler2D tAcc; uniform vec2 res; uniform int mode; uniform float time, near, far, warmth, expo;
 varying vec2 vUv;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -70,6 +90,18 @@ vec3 kuwahara(vec2 uv, float r){
   return outc;
 }
 
+vec3 dagOf(vec3 base, vec2 uv, vec2 fc){
+  float l = lum(base);
+  float lp = pow(l, 1.0/2.2); float sil = smoothstep(0.12, 0.85, lp); sil = sil*sil*(3.0-2.0*sil);
+  vec3 silverP = mix(vec3(0.06,0.065,0.07), vec3(0.93,0.93,0.9), sil);
+  float sat = max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b));
+  silverP = mix(silverP, silverP*vec3(1.3,0.8,0.72), smoothstep(0.05, 0.2, sat) * step(base.b, base.r) * 0.7 * step(lin(texture2D(tDepth, uv).r), 80.0));
+  silverP *= 1.0 + smoothstep(0.9, 0.0, length(uv - vec2(0.35, 0.3))) * 0.08;
+  silverP *= 0.94 + 0.08*noise(fc*0.7);
+  silverP -= smoothstep(0.985, 1.0, noise(fc/2.0 + 31.0)) * 0.2;
+  return pow(max(silverP, 0.0), vec3(2.2));
+}
+
 void main(){
   vec2 uv = vUv; vec2 px = 1.0/res; vec2 fc = uv*res;
   float pap = paper(fc);
@@ -92,33 +124,26 @@ void main(){
     for (int i=0;i<8;i++){ float a = float(i)*0.785; vec2 o = vec2(cos(a), sin(a))*px*9.0; vec3 s = col(uv+o); b += max(s-0.62, 0.0); }
     c += b/8.0*0.9;
     c *= 0.96 + 0.06*noise(fc*0.9 + time*40.0);
-  } else if (mode == 3) {
-    // daguerreotype: silver monochrome, mirror sheen, hand tint only where color is strong
-    vec3 base = col(uv);
-    float l = lum(base);
-    float lp = pow(l, 1.0/2.2); float sil = smoothstep(0.12, 0.85, lp); sil = sil*sil*(3.0-2.0*sil);
-    vec3 silverP = mix(vec3(0.06,0.065,0.07), vec3(0.93,0.93,0.9), sil);
-    float sat = max(base.r, max(base.g, base.b)) - min(base.r, min(base.g, base.b));
-    silverP = mix(silverP, silverP*vec3(1.3,0.8,0.72), smoothstep(0.05, 0.2, sat) * step(base.b, base.r) * 0.7 * step(lin(texture2D(tDepth, uv).r), 80.0));   // hand tint, on the people only
-    silverP *= 1.0 + smoothstep(0.9, 0.0, length(uv - vec2(0.35, 0.3))) * 0.08;                          // mirror sheen
-    silverP *= 0.94 + 0.08*noise(fc*0.7);
-    silverP -= smoothstep(0.985, 1.0, noise(fc/2.0 + 31.0)) * 0.2;                                        // dust
-    c = pow(max(silverP, 0.0), vec3(2.2));
+  } else if (mode == 3 || mode == 5) {
+    c = dagOf(mode == 5 ? texture2D(tAcc, uv).rgb : col(uv), uv, fc);
   } else if (mode == 4) {
     // journal: ink line from depth edges and folds of tone, sepia wash only in shadows, on the page
     float d0 = lin(texture2D(tDepth, uv).r);
-    float dx = lin(texture2D(tDepth, uv+vec2(px.x,0.0)).r) - lin(texture2D(tDepth, uv-vec2(px.x,0.0)).r);
-    float dy = lin(texture2D(tDepth, uv+vec2(0.0,px.y)).r) - lin(texture2D(tDepth, uv-vec2(0.0,px.y)).r);
-    float de = length(vec2(dx,dy)) / (d0*d0*0.004 + 0.06);
-    float ink = smoothstep(0.35, 0.9, de * (0.7 + 0.6*noise(fc/3.0)));
+    // second difference: flat ground at a grazing angle has a steady depth slope and gets no line,
+    // only real breaks (silhouettes, creases) do
+    float dx = lin(texture2D(tDepth, uv+vec2(px.x,0.0)).r) + lin(texture2D(tDepth, uv-vec2(px.x,0.0)).r) - 2.0*d0;
+    float dy = lin(texture2D(tDepth, uv+vec2(0.0,px.y)).r) + lin(texture2D(tDepth, uv-vec2(0.0,px.y)).r) - 2.0*d0;
+    float de = length(vec2(dx,dy)) / (d0*d0*0.002 + 0.03);
+    float ink = smoothstep(0.45, 1.0, de * (0.7 + 0.6*noise(fc/3.0)));
     float l = pow(lum(col(uv)), 1.0/2.2);
-    float hatch = step(0.6, fract((fc.x + fc.y) / 6.0)) * smoothstep(0.5, 0.3, l) * 0.5 * step(d0, 120.0);
+    float hatch = step(0.6, fract((fc.x + fc.y) / 6.0)) * smoothstep(0.36, 0.2, l) * 0.45 * step(d0, 90.0);
     vec3 pageC = vec3(0.93,0.88,0.78) * (0.92 + 0.1*pap);
     vec3 wash = mix(pageC, vec3(0.62,0.5,0.38), smoothstep(0.75, 0.35, l) * 0.45 * step(d0, 150.0));
     float sat = max(col(uv).r, max(col(uv).g, col(uv).b)) - min(col(uv).r, min(col(uv).g, col(uv).b));
     wash = mix(wash, wash*vec3(1.0,0.72,0.62), smoothstep(0.15,0.35,sat)*0.6);
     c = mix(wash, vec3(0.17,0.13,0.11), max(ink, hatch*0.6));
     c = pow(c, vec3(2.2));
+    if (expo > 0.0) c = mix(c, dagOf(texture2D(tAcc, uv).rgb, uv, fc), expo);
   } else {
     float d0 = lin(texture2D(tDepth, uv).r);
     float dx = lin(texture2D(tDepth, uv+vec2(px.x,0.0)).r) - lin(texture2D(tDepth, uv-vec2(px.x,0.0)).r);
