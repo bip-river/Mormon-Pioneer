@@ -1,3 +1,4 @@
+(window as any).__gameStarted = 'module';
 import * as Phaser from 'phaser';
 import { installDiagnostics, step } from './diag';
 installDiagnostics();
