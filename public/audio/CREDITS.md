@@ -13,3 +13,9 @@ All recordings here are public domain, CC0, or released without restriction. The
 | ox2 | Wikimedia Commons, *Cow in Vezo* | CC0 |
 
 Still synthesized in code: wind, ice groans and cracks, footsteps in snow, teamster calls.
+
+## Synthesized voice (experiment)
+
+| File | Source | Licence |
+|---|---|---|
+| h_count, h_hush | Generated with Kokoro-82M (voice af_nicole) via kokoro-onnx | Apache 2.0 model; output unrestricted |

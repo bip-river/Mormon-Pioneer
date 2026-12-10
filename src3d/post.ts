@@ -9,6 +9,7 @@ export const STYLES = ['Gouache', 'Soft light', 'Ink and wash'];
 export class Painter {
   rt: THREE.WebGLRenderTarget;
   acc: THREE.WebGLRenderTarget[]; accI = 0;
+  mist = new THREE.Vector3(0, 1, 0);
   mat: THREE.ShaderMaterial; blend: THREE.ShaderMaterial; blendScene = new THREE.Scene();
   quad: THREE.Mesh; cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); scene = new THREE.Scene();
   constructor(private renderer: THREE.WebGLRenderer, w: number, h: number) {
@@ -27,7 +28,7 @@ export class Painter {
       uniforms: {
         tCol: { value: this.rt.texture }, tDepth: { value: this.rt.depthTexture }, res: { value: new THREE.Vector2(w, h) },
         mode: { value: 0 }, time: { value: 0 }, near: { value: 0.1 }, far: { value: 1200 }, warmth: { value: 0 },
-        tAcc: { value: null }, expo: { value: 0 },
+        tAcc: { value: null }, expo: { value: 0 }, mist: { value: new THREE.Vector3(0, 1, 0) },
       },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: FRAG,
@@ -41,7 +42,7 @@ export class Painter {
   /** accW > 0 folds this frame into the long exposure (1 starts a new plate); expo fades the silver in. */
   render(scene: THREE.Scene, cam: THREE.PerspectiveCamera, mode: number, t: number, warmth: number, accW = 0, expo = 0) {
     const u = this.mat.uniforms;
-    u.mode.value = mode; u.time.value = t; u.near.value = cam.near; u.far.value = cam.far; u.warmth.value = warmth;
+    u.mode.value = mode; u.time.value = t; (u.mist.value as THREE.Vector3).copy(this.mist); u.near.value = cam.near; u.far.value = cam.far; u.warmth.value = warmth;
     this.renderer.setRenderTarget(this.rt);
     this.renderer.render(scene, cam);
     if (accW > 0) {
@@ -58,7 +59,7 @@ export class Painter {
 
 const FRAG = /* glsl */`
 precision highp float;
-uniform sampler2D tCol; uniform sampler2D tDepth; uniform sampler2D tAcc; uniform vec2 res; uniform int mode; uniform float time, near, far, warmth, expo;
+uniform sampler2D tCol; uniform sampler2D tDepth; uniform sampler2D tAcc; uniform vec2 res; uniform int mode; uniform float time, near, far, warmth, expo; uniform vec3 mist;
 varying vec2 vUv;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -142,6 +143,8 @@ void main(){
     float sat = max(col(uv).r, max(col(uv).g, col(uv).b)) - min(col(uv).r, min(col(uv).g, col(uv).b));
     wash = mix(wash, wash*vec3(1.0,0.72,0.62), smoothstep(0.15,0.35,sat)*0.6);
     c = mix(wash, vec3(0.17,0.13,0.11), max(max(ink, hatch*0.6), smoothstep(0.12, 0.05, l) * step(d0, 120.0)));   // the darkest things are laid in solid ink
+    // snow-blind: the page itself swallows whatever is far (mist = near, far, amount)
+    if (mist.z > 0.0) c = mix(c, pageC * 1.03, smoothstep(mist.x, mist.y, d0) * mist.z);
     c = pow(c, vec3(2.2));
     if (expo > 0.0) c = mix(c, dagOf(texture2D(tAcc, uv).rgb, uv, fc), expo);
   } else {
