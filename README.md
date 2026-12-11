@@ -31,3 +31,23 @@ npm run build    # production build in dist/
 - All text and controls are HTML over the canvas, so they scale with text size and work with screen readers
 - Captions for every sound; respects reduced motion
 - Deploys to GitHub Pages from `main` via `.github/workflows/pages.yml`
+
+## Chapter One vertical slice
+
+The game is a playable Chapter One, Nauvoo to Locust Creek, February to April 1846. It takes about 20–30 minutes.
+
+**Scenes**
+- **Walking legs:** Parley Street, the ice, the March thaw, and the April rain.
+- **Camp nights:** the landing, Sugar Creek, and Richardson's Point.
+- **Burial:** a burial scene plays if someone dies.
+- **Finale:** the Locust Creek sing-along of "All Is Well."
+
+**Systems**
+- **Mud pull:** heave in time with the call to free a stuck wagon.
+- **Hold to sing:** the same hold-to-walk input is used for singing.
+- **Permanent deaths:** a death happens only after neglect builds up.
+- **Autosave:** progress saves to localStorage, and the title screen offers Continue.
+
+**Notes**
+- See `docs/history-notes.md` for the history and the liberties taken.
+- For testing, `?speed=5` runs the scene clocks faster and exposes `window.__G`.

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Across the Ice · ink and plates test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Homemade+Apple&family=IM+Fell+English:ital@0;1&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1d2228;--blue:#2d5f86;--ui-bg:rgba(246,243,236,.92)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1a2030;overflow:hidden;font:17px/1.45 "Source Sans 3",system-ui,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#ui{position:fixed;inset:0;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;pointer-events:auto;cursor:pointer;-webkit-user-select:none;user-select:none}
+.start{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(20,26,40,.55),rgba(20,26,40,.85));pointer-events:auto}
+.start .card{width:min(560px,90vw);background:var(--ui-bg);border-radius:12px;padding:22px 26px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.start h1{margin:0 0 4px;font:400 34px/1.1 "IM Fell English",Georgia,serif}
+.start .k{color:#a8432f;font-weight:700;font-size:14px;letter-spacing:.02em}
+.start p{margin:8px 0}
+.start ul{margin:6px 0 14px;padding-left:20px;font-size:15px;color:#3d4550}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:0 22px;min-height:48px;font-weight:600;font-size:17px}
+.line{position:absolute;top:calc(max(14px,env(safe-area-inset-top)) + 40px);left:max(60px,calc(env(safe-area-inset-left) + 44px));width:min(760px,64vw);font:400 17px/34px "Homemade Apple",cursive;color:#2b2118;opacity:0;transition:opacity 1.4s;text-shadow:0 0 8px #efe5cf,0 0 3px #efe5cf}
+.pageframe{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,transparent 0 33px,rgba(90,110,150,.28) 33px 34px),radial-gradient(ellipse at 50% 50%,#f3ead6 40%,#d9c7a2 100%);-webkit-mask-image:radial-gradient(ellipse 58% 62% at 52% 56%,transparent 62%,#000 86%);mask-image:radial-gradient(ellipse 58% 62% at 52% 56%,transparent 62%,#000 86%)}
+.pageframe::before{content:"";position:absolute;left:max(40px,calc(env(safe-area-inset-left) + 28px));top:0;bottom:0;width:2px;background:rgba(170,60,50,.5)}
+.pdate{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(60px,calc(env(safe-area-inset-left) + 44px));font:400 19px/34px "Homemade Apple",cursive;color:#2b2118}
+.worth{position:absolute;right:max(132px,calc(env(safe-area-inset-right) + 128px));bottom:calc(max(24px,env(safe-area-inset-bottom)) + 120px);max-width:260px;text-align:right;font:400 15px/28px "Homemade Apple",cursive;color:#2b2118;opacity:0;transition:opacity .8s;text-shadow:0 0 8px #efe5cf,0 0 3px #efe5cf}
+.worth.on{opacity:1}
+.hold{position:absolute;right:max(22px,env(safe-area-inset-right));bottom:calc(max(22px,env(safe-area-inset-bottom)) + 112px);width:104px;height:104px;border-radius:50%;border:3px solid #6d4c1c;background:radial-gradient(circle at 40% 35%,#f3dc98,#b38a42 70%,#7a5a24);color:#2a1d0c;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.hold span{font:400 20px "IM Fell English",Georgia,serif}.hold small{font-size:11px;font-weight:600;opacity:.8}
+.hold i{position:absolute;left:0;right:0;bottom:0;height:6px;background:#2a1d0c;transform:scaleX(0);transform-origin:left}
+.hold.breathe{animation:breathe 1.8s ease-in-out infinite}
+.hold.on{background:radial-gradient(circle at 40% 35%,#e9edf0,#9aa3ab 70%,#5a6168)}
+.hold.empty{filter:grayscale(1);opacity:.5}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(120,80,20,.45)}50%{box-shadow:0 0 0 12px rgba(120,80,20,0)}}
+#ui.exposing .sing,#ui.exposing .tools,#ui.exposing .line,#ui.exposing .worth,#ui.exposing .pdate{opacity:.15;transition:opacity .6s}
+.devplate{position:absolute;left:50%;top:50%;width:min(520px,64vw);transform:translate(-50%,-46%) scale(.92) rotate(-1.5deg);opacity:0;transition:opacity 1.2s,transform 1.2s;pointer-events:none}
+.devplate.in{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-1.5deg)}
+.devplate.away{opacity:0;transform:translate(30vw,-80vh) scale(.2) rotate(8deg);transition:opacity .9s,transform 1.1s ease-in}
+.mat{padding:5%;background:linear-gradient(135deg,#d8b468,#9a7434 30%,#e8cc84 55%,#8a6428 80%,#c9a458);border-radius:6px;box-shadow:0 8px 24px rgba(40,25,10,.5)}
+.mat img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:50% 50% 46% 46% / 38% 38% 30% 30%;box-shadow:0 0 0 3px #6d4c1c;filter:brightness(.96)}
+.devplate p{margin:12px 6px 0;font:400 15px/28px "Homemade Apple",cursive;color:#2b2118;background:rgba(243,234,214,.92);padding:6px 12px;border-radius:4px}
+.journal{position:absolute;inset:0;background:rgba(30,22,14,.55);display:grid;place-items:center;pointer-events:auto}
+.journal .pg{width:min(980px,94vw);max-height:92vh;overflow:auto;background:repeating-linear-gradient(180deg,transparent 0 33px,rgba(90,110,150,.22) 33px 34px),#f3ead6;border-radius:6px;padding:16px 26px 20px 58px;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.journal .pg::before{content:"";position:absolute;left:40px;top:0;bottom:0;width:2px;background:rgba(170,60,50,.5)}
+.journal .hd{font:400 20px/34px "Homemade Apple",cursive;color:#2b2118;margin-bottom:8px}
+.journal .plates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.journal figure{margin:0}.journal figure:nth-child(2){transform:rotate(1.2deg)}.journal figure:nth-child(1){transform:rotate(-1deg)}
+.journal figcaption{font:400 14px/26px "Homemade Apple",cursive;color:#2b2118;margin-top:10px}
+.journal .none,.journal .close{font:400 16px/32px "Homemade Apple",cursive;color:#2b2118}
+.sing{background:rgba(243,234,214,.92)!important;border:2px solid #2b2118!important;color:#2b2118!important;text-shadow:none!important;box-shadow:none!important}.sing.on{background:#2b2118!important;color:#f3ead6!important}
+.journal .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.line.on{opacity:1}
+.tools{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.tools button{background:rgba(246,243,236,.82);border:0;border-radius:99px;min-height:40px;padding:0 14px;font-weight:600;font-size:14px;color:#23303c}
+.tools button b{font-weight:700;color:var(--blue)}
+.sing{position:absolute;right:max(30px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,240,210,.7);background:radial-gradient(circle at 50% 40%,rgba(255,236,196,.55),rgba(120,90,60,.35));color:#fff8e8;font:400 22px "IM Fell English",Georgia,serif;text-shadow:0 1px 3px rgba(0,0,0,.6);touch-action:none}
+.sing.on{background:radial-gradient(circle at 50% 40%,rgba(255,226,160,.95),rgba(220,150,70,.6));box-shadow:0 0 30px rgba(255,210,140,.8)}
+.hint{position:absolute;left:max(60px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));font-size:14px;color:#2b2118;text-shadow:0 0 6px #efe5cf;max-width:46vw;transition:opacity 1.5s}
+.stick{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,255,255,.08);display:none}
+.stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.55)}
+#captions{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 40px);display:flex;flex-direction:column;gap:4px}
+#captions div{background:rgba(20,24,32,.75);color:#fff;font-size:13px;padding:2px 8px;border-radius:4px;width:max-content}
+.fade{position:absolute;inset:0;background:#f4efe4;opacity:0;transition:opacity 2.5s;pointer-events:none}
+.end{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto}
+.end .card{width:min(520px,88vw);background:var(--ui-bg);border-radius:12px;padding:20px 24px}
+.end h2{margin:0 0 6px;font:400 28px "IM Fell English",Georgia,serif}
+.end .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid #b9b09c}
+@media (max-height:500px){.line{font-size:14px;line-height:28px;width:min(560px,58vw);top:calc(max(8px,env(safe-area-inset-top)) + 30px)}.pdate{font-size:15px}.hold{width:84px;height:84px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 88px)}.hold span{font-size:17px}.sing{width:70px;height:70px;font-size:17px}.worth{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 184px);right:max(16px,env(safe-area-inset-right));max-width:220px;font-size:13px;line-height:22px}.devplate{width:min(380px,50vw)}.devplate p{font-size:12px;line-height:22px}.start .card{padding:14px 18px}.start h1{font-size:26px}.start ul{font-size:13px;margin-bottom:8px}.start p{margin:4px 0;font-size:15px}}
+</style>
+</head>
+<body>
+<div id="ui"></div>
+<script type="module" src="/src3d/main.ts"></script>
+</body>
+</html>

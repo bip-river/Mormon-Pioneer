@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Across the Ice · Look-and-loop test</title>
-<meta name="claude:search" content="A playable prototype of a painterly pioneer-trail game set on the frozen Mississippi in February 1846. Players compare two ways to play: day travel with night camp choices, or a hold-to-walk crossing where you stand still when the ice groans. Art and music are generated in code: gouache-style winter landscapes and a synthesized hymn-style cue.">
+<title>Across the Ice · Chapter One</title>
+<meta name="claude:search" content="Chapter One of a painterly pioneer-trail game: the Pryor family leaves Nauvoo in February 1846, crosses the frozen Mississippi, and walks through the Iowa thaw and rain to Locust Creek, where William Clayton writes a new hymn. Hold to walk, heave the wagon out of the mud, and sing along.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -46,16 +46,16 @@ button:focus-visible{outline:3px solid #e2b64a;outline-offset:2px}
 .m.low em{background:var(--accent)}.m.low span{color:var(--accent);font-weight:700}
 .sick{grid-column:1/-1;color:var(--accent);font-weight:600}
 
-.trail{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 26px);width:min(300px,26vw);display:flex;justify-content:space-between;font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none}
-.trail i{position:absolute;left:0;right:0;top:-10px;height:4px;background:rgba(255,255,255,.35);border-radius:2px}
+.trail{position:relative;margin-top:14px;display:flex;justify-content:space-between;font-size:12px;color:#5b636b;pointer-events:none;min-width:180px}
+.trail i{position:absolute;left:0;right:0;top:-7px;height:4px;background:#d7d0c1;border-radius:2px}
 .trail em{display:block;height:100%;width:0;background:#e2b64a;border-radius:2px}
-.pace{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px}
+.pace{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:6px;width:min(190px,22vw)}
 .pace button{background:var(--ui-bg);border:1.5px solid transparent;border-radius:6px;padding:6px 14px;min-height:52px;text-align:left;font-weight:600;font-size:15px;display:flex;flex-direction:column}
 .pace small{font-weight:400;font-size:12px;color:#5b636b}
 .pace button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
 
-.card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:90vh;overflow:auto;background:var(--paper);padding:24px 26px;border-radius:6px;box-shadow:0 24px 70px rgba(0,0,0,.35);animation:rise .5s ease both}
-.card.side{left:auto;right:max(3vw,12px);transform:translateY(-50%);width:min(440px,92vw)}
+.card{position:absolute;left:50%;top:calc(var(--hudH,16px) + 10px);transform:translateX(-50%);width:min(560px,92vw);max-height:calc(100% - var(--hudH,16px) - 20px);overflow:auto;background:var(--paper);padding:24px 26px;border-radius:6px;box-shadow:0 24px 70px rgba(0,0,0,.35);animation:rise .5s ease both}
+.card.side{left:auto;right:max(3vw,12px);transform:none;width:min(440px,92vw)}
 .card h2{font-size:clamp(28px,3.4vw,36px);margin:4px 0 8px}
 .card p{margin:0 0 14px}
 .choices{display:grid;gap:8px}
@@ -65,11 +65,12 @@ button:focus-visible{outline:3px solid #e2b64a;outline-offset:2px}
 .choice b{display:block;font-weight:600}.choice small{display:block;color:#5b636b;font-size:14px}
 @keyframes rise{from{opacity:0;margin-top:14px}to{opacity:1;margin-top:0}}
 
-.toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:#22303a;color:#f3efe6;padding:8px 16px;border-radius:99px;font-size:15px;animation:rise .35s ease both;max-width:90vw;text-align:center}
-.narrate{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(760px,88vw);text-align:center;font-family:"IM Fell English",Georgia,serif;font-size:clamp(22px,3vw,32px);color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.7),0 1px 2px rgba(0,0,0,.8);pointer-events:none;animation:rise 1s ease both}
+#toasts{position:absolute;left:50%;top:calc(var(--hudH,16px) + 6px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:4}
+.toast{background:#22303a;color:#f3efe6;padding:8px 16px;border-radius:99px;font-size:15px;animation:rise .35s ease both;max-width:90vw;text-align:center}
+.narrate{position:absolute;left:50%;top:38%;transform:translateX(-50%);width:min(760px,88vw);text-align:center;font-family:"IM Fell English",Georgia,serif;font-size:clamp(22px,3vw,32px);color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.7),0 1px 2px rgba(0,0,0,.8);pointer-events:none;animation:rise 1s ease both}
 .holdhint{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--ui-bg);padding:10px 18px;border-radius:99px;font-weight:600;pointer-events:none;transition:opacity .8s}
 #captions{position:absolute;left:14px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:5}
-#captions div{background:rgba(0,0,0,.72);color:#fff;font-size:14px;padding:3px 10px;border-radius:4px;width:max-content;max-width:40vw}
+#captions div{background:rgba(0,0,0,.72);color:#fff;font-size:14px;padding:3px 10px;border-radius:4px;width:max-content;max-width:24vw}
 .skip{position:absolute;right:16px;bottom:max(16px,env(safe-area-inset-bottom));background:var(--ui-bg);border:0;border-radius:99px;padding:0 18px;min-height:44px;font-weight:600}
 
 .journal{position:absolute;inset:0;display:block;background:rgba(18,16,14,.55);overflow:auto;padding:20px}
@@ -84,26 +85,85 @@ button:focus-visible{outline:3px solid #e2b64a;outline-offset:2px}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid #b9b09c}
 .note{font-size:13px;color:#6b727a;margin-top:16px}
 
+.famrow{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px;margin-top:2px}
+.famrow .p::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#3f6a4a;margin-right:4px;vertical-align:1px}
+.famrow .tired::before{background:#b08a3a}
+.famrow .ill{color:var(--accent);font-weight:600}.famrow .ill::before{background:var(--accent)}
+.famrow .gravely-ill{color:#fff;background:var(--accent);border-radius:3px;padding:0 5px;font-weight:700}.famrow .gravely-ill::before{background:#fff}
+.famrow .died{color:#8a8f94;text-decoration:line-through}.famrow .died::before{background:#8a8f94}
+.famrow small{font-size:11px}
+.pull{position:absolute;left:50%;top:calc(var(--hudH,16px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--ui-bg);padding:10px 16px;border-radius:10px;width:min(620px,94vw)}
+.pull p{margin:0;flex:1;font-weight:600;font-size:15px}
+.pull .ring{flex:none;width:64px;height:64px;border-radius:50%;border:3px solid #b9b09c;display:grid;place-items:center;font-family:"IM Fell English",Georgia,serif;font-size:15px;color:#9a917c}
+.pull .ring.beat{animation:beat 1.25s ease-out}
+@keyframes beat{0%{border-color:var(--accent);color:var(--accent);transform:scale(1.18);background:#f6e2d6}35%{transform:scale(1)}100%{border-color:#b9b09c;color:#9a917c;background:transparent}}
+.pull.hit .ring{box-shadow:0 0 0 6px rgba(63,106,74,.5)}.pull.miss .ring{box-shadow:0 0 0 6px rgba(120,120,120,.35)}
+.pull .bar{position:absolute;left:16px;right:16px;bottom:-9px;height:5px;background:#d7d0c1;border-radius:3px;overflow:hidden}
+.pull .bar em{display:block;height:100%;width:0;background:#3f6a4a;transition:width .3s}
+.pull .btn{min-width:110px}
+.lyrics{position:absolute;left:50%;top:calc(var(--hudH,16px) + 6%);transform:translateX(-50%);width:min(820px,92vw);text-align:center;pointer-events:none;transition:opacity .6s}
+.lyrics p{margin:0;font-family:"IM Fell English",Georgia,serif;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+.lyrics .now{font-size:clamp(22px,3.2vw,34px);color:rgba(255,246,228,.6);transition:color .25s}
+.lyrics.on .now{color:#ffe7b0}
+.lyrics .next{font-size:clamp(14px,1.8vw,18px);color:rgba(255,255,255,.45);margin-top:6px}
+.marker{position:absolute;left:65%;top:86%;transform:translate(-50%,0);background:rgba(246,243,236,.9);padding:6px 12px;border-radius:3px;text-align:center;font-family:"IM Fell English",Georgia,serif;pointer-events:none;animation:rise 1.2s ease both}
+.marker b{display:block;font-weight:400;font-size:18px;letter-spacing:.06em}.marker span{display:block;font-size:13px;color:#4d5560}
 @media (max-width:760px), (max-height:520px){
   body{font-size:15px}
   .meters{grid-template-columns:repeat(2,minmax(64px,90px));font-size:12px;padding:6px 10px}
   .hud .place b{font-size:16px}
   .pace button{padding:4px 12px;min-height:44px;font-size:13px;justify-content:center}.pace small{display:none}
   .card{padding:16px 18px}.card p{margin-bottom:10px}
-  .trail{width:28vw;font-size:11px}
   .title{padding:14px 18px;top:50%;width:min(720px,94vw)}
   .title h1{font-size:30px;margin:2px 0 6px}.title p{font-size:14px;margin-bottom:6px}.title .sub{display:none}
   .loops{grid-template-columns:1fr 1fr;margin:8px 0}.loop{padding:8px 10px}.loop b{font-size:16px}.loop span{font-size:13px;line-height:1.3;display:block}
   .card{width:min(640px,94vw)}.card h2{font-size:24px;margin:2px 0 4px}.card p{font-size:14px}
   .choices{gap:6px}.choice{padding:6px 10px;min-height:44px}.choice small{font-size:12px}
   .card.side{width:min(420px,60vw)}
-  .narrate{top:24%;font-size:20px}
+  .narrate{top:40%;font-size:20px}
+  .toast{font-size:13px;padding:5px 12px}
+  #captions div{font-size:12px}
+  .famrow{font-size:11px;gap:0 7px}
+  .pull{padding:6px 10px;gap:10px}.pull p{font-size:13px}.pull .ring{width:48px;height:48px;font-size:12px}
 }
+#ui:has(.card) .pace,#ui:has(.card) .holdhint,#ui:has(.card) .pull,#ui:has(.pull) .holdhint,#ui:has(.pull) #captions,#ui:has(.journal) #captions{visibility:hidden}
+#rotate{display:none}
+@media (orientation:portrait) and (max-width:700px){#rotate{display:grid;position:fixed;inset:0;z-index:20;place-items:center;background:#141820;color:#e8e3d8;text-align:center;padding:24px}#rotate b{display:block;font-family:"IM Fell English",Georgia,serif;font-weight:400;font-size:30px;margin-bottom:8px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* the ice crossing: driving controls in the thumb corners, almost no HUD */
+.drive{position:absolute;inset:0;pointer-events:none}
+.drive button{pointer-events:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.drive .chip{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;background:var(--ui-bg);padding:8px 12px;border-radius:8px;font-family:"IM Fell English",Georgia,serif;font-size:18px;transition:opacity 1.2s}
+.drive .chip span{display:block;font-family:"Source Sans 3",sans-serif;font-size:13px;color:#4d5560}.drive .chip.out{opacity:0}
+.drive .famb{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));background:var(--ui-bg);border:0;border-radius:99px;min-height:44px;padding:0 16px;font-weight:600}
+.drive .pad{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:10px}
+.drive .pad.l{left:max(14px,env(safe-area-inset-left))}.drive .pad.r{right:max(14px,env(safe-area-inset-right))}
+.drive .pad button{width:86px;height:86px;border-radius:50%;border:2px solid rgba(40,44,52,.25);background:rgba(250,247,240,.86);font-family:"IM Fell English",Georgia,serif;font-size:21px;color:#23303c;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.drive .pad button small{font-family:"Source Sans 3",sans-serif;font-size:11px;color:#5a6270;margin-top:4px}
+.drive .pad button:active{background:#e8dcc0;transform:scale(.96)}
+.drive.foot .pad{opacity:.25;pointer-events:none}.drive.foot .pad button{pointer-events:none}
+.drive .mid{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.drive .act{background:var(--blue);color:#fff;border:0;border-radius:99px;min-height:48px;padding:0 20px;font-weight:600;white-space:nowrap}
+.drive .gear{position:absolute;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 96px);right:max(14px,env(safe-area-inset-right));background:var(--ui-bg);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:600}
+.drive.foot .gear{right:auto;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}
+.drive .say{position:absolute;top:max(64px,calc(env(safe-area-inset-top) + 54px));left:50%;transform:translateX(-50%);width:min(620px,70vw);background:var(--ui-bg);padding:12px 18px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.18);transition:opacity .5s;animation:sayin .4s ease-out}
+.drive .say p{margin:0;font-size:17px;line-height:1.4}
+.drive .say.imp{pointer-events:auto;cursor:pointer;border-left:4px solid var(--blue)}
+.drive .say .tap{display:block;margin-top:6px;font-size:13px;color:var(--blue);font-weight:600;text-align:right}
+.drive .say.out{opacity:0}
+@keyframes sayin{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+.drive .pull{pointer-events:auto;top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 8px)}
+#ui:has(.drive) #captions{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px)}
+.fampanel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(460px,88vw);background:var(--ui-bg);padding:16px 20px;border-radius:10px;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.fampanel h2{margin:0 0 6px;font-family:"IM Fell English",Georgia,serif}.fampanel ul{margin:0 0 8px;padding-left:18px}.fampanel li{margin:3px 0}
+.loop.new{border-color:var(--blue);grid-column:1/-1}.loop.new em{font-style:normal;font-size:12px;background:var(--blue);color:#fff;padding:1px 7px;border-radius:99px;margin-left:6px;vertical-align:middle}
+@media (max-height:500px){.drive .pad button{width:72px;height:72px;font-size:18px}.drive .gear{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 80px)}.drive .say{top:max(56px,env(safe-area-inset-top));width:min(560px,62vw)}.drive .say p{font-size:15px}}
 </style>
 </head>
 <body>
 <div id="game"></div>
+<div id="rotate" role="alert"><div><b>Turn your phone sideways</b><span>The trail is wide. This game plays in landscape.</span></div></div>
 <div id="ui"></div>
 <div id="loading"><div>Painting the river…<i></i></div></div>
 <script>
